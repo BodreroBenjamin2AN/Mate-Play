@@ -1,0 +1,163 @@
+[
+    {
+        "id": 1,
+        "title": "Ready Or Not",
+        "description": "Los Sueños. El LSPD informa de un gran aumento de los delitos en toda el área metropolitana de Los Sueños. Los SWAT tratan de solventar situaciones de alto riesgo como tomas de rehenes, amenazas de bomba y sospechosos atrincherados, entre otros.",
+        "price": 25.000,
+        "discount": "-30%",
+        "oldPrice": "AR$S 40.000",
+        "image": "readyornot.jpg",
+        "screenshots": ["readyornot.jpg", "readyornot.jpg", "readyornot.jpg"],
+        "ratings": { "average": 4.5, "totalRatings": 150 }
+   },
+    {
+        "id": 2,
+        "title": "Monster Hunter",
+        "description": "A thrilling action game.",
+        "price": 29.99,
+        "discount": "-50%",
+        "oldPrice": "AR$S 59.98",
+        "image": "Monster-Hunter-Wilds-anuncia-un-benchmark-de-PC-y-nuevos-requisitos-del-sistema.jpg",
+        "ratings": { "average": 4.7, "totalRatings": 200 }
+    },
+    {
+        "id": 3,
+        "title": "Runescape",
+        "description": "A captivating puzzle game.",
+        "price": 9.99,
+        "discount": "-20%",
+        "oldPrice": "AR$S 12.49",
+        "image": "runescape.jpg",
+        "ratings": { "average": 4.2, "totalRatings": 75 }
+    },
+    {
+        "id": 4,
+        "title": "Elite Dangerous",
+        "description": "An immersive RPG experience.",
+        "price": 39.99,
+        "discount": "-10%",
+        "oldPrice": "AR$S 44.44",
+        "image": "elitedangerous.jpg",
+        "ratings": { "average": 4.8, "totalRatings": 300 }
+    },
+    {
+        "id": 5,
+        "title": "Code Vein",
+        "description": "A fun multiplayer game.",
+        "price": 14.99,
+        "discount": "-40%",
+        "oldPrice": "AR$S 24.99",
+        "image": "codevein.jpg",
+        "ratings": { "average": 4.6, "totalRatings": 120 }
+    },
+     {
+        "id": 6,
+        "title": "Cyberpunk 2077",
+        "description": "A fun multiplayer game.",
+        "price": 14.99,
+        "discount": "-40%",
+        "oldPrice": "AR$S 24.99",
+        "image": "cyberpunk.jpg",
+        "ratings": { "average": 4.6, "totalRatings": 120 }
+    }
+    ,
+     {
+        "id": 7,
+        "title": "Fifa 24",
+        "description": "A fun multiplayer game.",
+        "price": 14.99,
+        "discount": "-40%",
+        "oldPrice": "AR$S 24.99",
+        "image": "fifa24.jpg",
+        "ratings": { "average": 4.6, "totalRatings": 120 }
+    }
+    ,
+     {
+        "id": 8,
+        "title": "Fifa 25",
+        "description": "A fun multiplayer game.",
+        "price": 14.99,
+        "discount": "-40%",
+        "oldPrice": "AR$S 24.99",
+        "image": "fifa25.jpeg",
+        "ratings": { "average": 4.6, "totalRatings": 120 }
+    }
+    ,
+     {
+        "id": 9,
+        "title": "Minecraft",
+        "description": "A fun multiplayer game.",
+        "price": 14.99,
+        "discount": "-40%",
+        "oldPrice": "AR$S 24.99",
+        "image": "minecraft.jpg",
+        "ratings": { "average": 4.6, "totalRatings": 120 }
+    }
+    ,
+     {
+        "id": 10,
+        "title": "Garry's Mod",
+        "description": "A fun multiplayer game.",
+        "price": 14.99,
+        "discount": "-40%",
+        "oldPrice": "AR$S 24.99",
+        "image": "garrysmod.jpg",
+        "ratings": { "average": 4.6, "totalRatings": 120 }
+    }
+    ,
+     {
+        "id": 11,
+        "title": "Call Of Duty",
+        "description": "A fun multiplayer game.",
+        "price": 14.99,
+        "discount": "-40%",
+        "oldPrice": "AR$S 24.99",
+        "image": "bo7.jpg",
+        "ratings": { "average": 4.6, "totalRatings": 120 }
+    }
+    ,
+     {
+        "id": 12,
+        "title": "Escape From Tarkov",
+        "description": "A fun multiplayer game.",
+        "price": 14.99,
+        "discount": "-40%",
+        "oldPrice": "AR$S 24.99",
+        "image": "tarkov.jpg",
+        "ratings": { "average": 4.6, "totalRatings": 120 }
+    }
+    ,
+     {
+        "id": 13,
+        "title": "Dead By Daylight",
+        "description": "A fun multiplayer game.",
+        "price": 14.99,
+        "discount": "-40%",
+        "oldPrice": "AR$S 24.99",
+        "image": "dbd.jpg",
+        "ratings": { "average": 4.6, "totalRatings": 120 }
+    }
+    ,
+     {
+        "id": 14,
+        "title": "Nier: Automata",
+        "description": "A fun multiplayer game.",
+        "price": 14.99,
+        "discount": "-40%",
+        "oldPrice": "AR$S 24.99",
+        "image": "na.jpg",
+        "ratings": { "average": 4.6, "totalRatings": 120 }
+    }
+    ,
+     {
+        "id": 15,
+        "title": "Dark Souls 3",
+        "description": "A fun multiplayer game.",
+        "price": 14.99,
+        "discount": "-40%",
+        "oldPrice": "AR$S 24.99",
+        "image": "darksouls.jpg",
+        "ratings": { "average": 4.6, "totalRatings": 120 }
+    }
+   
+]

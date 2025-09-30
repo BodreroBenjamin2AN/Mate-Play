@@ -1,0 +1,30 @@
+{
+  "1": [
+    {
+      "id": "mod1",
+      "title": "Realistic SWAT Gear",
+      "description": "Mejora el equipamiento de los SWAT.",
+      "size": "12.5 MB",
+      "tags": ["Equipamiento", "Realismo"],
+      "image": "mods1.jpeg"
+    },
+    {
+      "id": "mod2",
+      "title": "Night Ops",
+      "description": "Misiones nocturnas con nuevas mecánicas.",
+      "size": "8.2 MB",
+      "tags": ["Misiones", "Nocturno"],
+      "image": "night.jpg"
+    }
+  ],
+  "2": [
+    {
+      "id": "mod3",
+      "title": "Monster Skins",
+      "description": "Nuevas apariencias para monstruos.",
+      "size": "3.1 MB",
+      "tags": ["Skins"],
+      "image": "mods3.jpg"
+    }
+  ]
+}
