@@ -1,6 +1,15 @@
 ﻿// This file initializes the application, sets up event listeners, and manages the overall functionality of the web app.
 
 import { generateReceipt } from './receipt.js';
+import {
+  bootstrapAcl,
+  deleteRatingEntry,
+  getStoreGames,
+  hasPermission,
+  initAdminPanel,
+  trackModDownload,
+  trackSale
+} from './adminAcl.js';
 
 let allGames = [];
 
@@ -130,6 +139,18 @@ function getUserNameById(userId) {
   return user ? user.username : `Usuario ${userId}`;
 }
 
+function resolveMediaSrc(resource) {
+  const value = String(resource || '').trim();
+  if (!value) return 'assets/matee.png';
+  if (value.startsWith('data:') || value.startsWith('http://') || value.startsWith('https://') || value.startsWith('blob:')) {
+    return value;
+  }
+  if (value.startsWith('assets/')) {
+    return value;
+  }
+  return `assets/${value}`;
+}
+
 function submitContentRating(contentId, userId, rating) {
   const ratings = getStoredRatings();
   const contentRatings = ratings[contentId] || [];
@@ -145,6 +166,8 @@ function submitContentRating(contentId, userId, rating) {
 }
 
 function renderRatingsListMarkup(contentId) {
+  const loggedUser = getLoggedUser();
+  const canDeleteRatings = hasPermission(loggedUser, 'borrar_resenas');
   const summary = getContentRatingSummary(contentId);
   if (summary.users.length === 0) {
     return '<p class="rating-empty">Sé el primero en valorar esto.</p>';
@@ -156,9 +179,33 @@ function renderRatingsListMarkup(contentId) {
       <div class="rating-entry">
         <span>${escapeHtml(getUserNameById(entry.userId))}</span>
         <span>${renderStars(entry.rating)}</span>
+        ${canDeleteRatings ? `<button class="button button-secondary delete-rating-button" data-content-id="${contentId}" data-user-id="${entry.userId}" data-date="${entry.date}">Borrar</button>` : ''}
       </div>
     `)
     .join('');
+}
+
+function setupRatingModerationHandlers(onRefresh) {
+  document.querySelectorAll('.delete-rating-button').forEach((button) => {
+    button.addEventListener('click', () => {
+      const actor = getLoggedUser();
+      if (!hasPermission(actor, 'borrar_resenas')) {
+        alert('No tienes permiso para borrar reseñas.');
+        return;
+      }
+
+      try {
+        deleteRatingEntry(actor, {
+          contentId: button.getAttribute('data-content-id'),
+          userId: button.getAttribute('data-user-id'),
+          date: button.getAttribute('data-date')
+        });
+        onRefresh();
+      } catch (error) {
+        alert(error.message || 'No se pudo borrar la reseña.');
+      }
+    });
+  });
 }
 
 function showLibrary() {
@@ -178,7 +225,7 @@ function showLibrary() {
         const rating = getGameRatingSummary(game.id);
         return `
         <div class="game-card">
-          <img src="assets/${game.image}" alt="${game.title}">
+          <img src="${resolveMediaSrc(game.image)}" alt="${game.title}">
           <div class="game-title">${game.title}</div>
           <div class="game-card-rating">${renderStars(rating.average)} <span class="rating-number">(${rating.totalRatings})</span></div>
           <button class="button" data-game-id="${game.id}" data-action="view-details">Ver detalles</button>
@@ -254,7 +301,7 @@ async function showWorkshop() {
     <div class="game-grid" id="workshop-game-list">
       ${usuario && acquired.length === 0 ? '<p>No tienes juegos para mods.</p>' : acquired.map((game) => `
         <div class="game-card workshop-game-card" data-game-id="${game.id}">
-          <img src="assets/${game.image}" alt="${game.title}">
+          <img src="${resolveMediaSrc(game.image)}" alt="${game.title}">
           <div class="game-title">${game.title}</div>
         </div>
       `).join('')}
@@ -329,6 +376,10 @@ async function showModsForGame(gameId) {
 
   document.querySelectorAll('.workshop-mod-download').forEach((button) => {
     button.onclick = () => {
+      const card = button.closest('.workshop-mod-item');
+      const title = card?.querySelector('.workshop-mod-title')?.textContent || 'Mod sin nombre';
+      const modId = card?.querySelector('.workshop-mod-form')?.getAttribute('data-mod-id') || title;
+      trackModDownload({ id: modId, title });
       alert('Descarga simulada del mod.');
     };
   });
@@ -360,7 +411,7 @@ function renderGameGrid(games) {
       <div class="game-grid">
         ${games.map((game) => `
           <div class="game-card" data-game-id="${game.id}">
-            <img src="assets/${game.image}" alt="${game.title}">
+            <img src="${resolveMediaSrc(game.image)}" alt="${game.title}">
             <div class="game-info">
               <span class="discount">${game.discount || ''}</span>
               <span class="old-price">${game.oldPrice || ''}</span>
@@ -398,8 +449,7 @@ function renderGameGrid(games) {
 
 async function showAllGames() {
   try {
-    const response = await fetch('assets/games.json');
-    allGames = await response.json();
+    allGames = await getStoreGames();
     renderGameGrid(allGames);
   } catch (error) {
     console.error('No se pudieron cargar los juegos', error);
@@ -441,15 +491,15 @@ function renderGameDetail(game) {
           <h1>${game.title}</h1>
         </div>
         <div class="game-detail-cover">
-          <img src="assets/${game.image}" alt="${game.title}">
+          <img src="${resolveMediaSrc(game.image)}" alt="${game.title}">
         </div>
       </div>
       <div class="game-detail-body">
         <div class="game-detail-media">
-          <img class="main-screenshot" src="assets/${(game.screenshots && game.screenshots[0]) || game.image}" alt="Screenshot">
+          <img class="main-screenshot" src="${resolveMediaSrc((game.screenshots && game.screenshots[0]) || game.image)}" alt="Screenshot">
           <div class="screenshot-thumbs">
             ${(game.screenshots || [game.image]).map((img, index) => `
-              <img src="assets/${img}" class="screenshot-thumb" data-idx="${index}" alt="Screenshot ${index + 1}">
+              <img src="${resolveMediaSrc(img)}" class="screenshot-thumb" data-idx="${index}" alt="Screenshot ${index + 1}">
             `).join('')}
           </div>
         </div>
@@ -501,7 +551,7 @@ function renderGameDetail(game) {
       const idx = thumb.getAttribute('data-idx');
       const mainScreenshot = document.querySelector('.main-screenshot');
       if (mainScreenshot && game.screenshots && game.screenshots[idx]) {
-        mainScreenshot.src = `assets/${game.screenshots[idx]}`;
+        mainScreenshot.src = resolveMediaSrc(game.screenshots[idx]);
       }
     });
   });
@@ -526,6 +576,8 @@ function renderGameDetail(game) {
       renderGameDetail(game);
     });
   }
+
+  setupRatingModerationHandlers(() => renderGameDetail(game));
 }
 
 function renderStars(rating) {
@@ -700,6 +752,13 @@ function buyGame(game) {
   acquired.push(game);
   saveAcquiredGamesForUser(usuario, acquired);
 
+  trackSale({
+    userId: usuario.id,
+    gameId: game.id,
+    title: game.title,
+    amount: price
+  });
+
   const receiptData = {
     receiptId: `CMP-${Date.now()}`,
     referenceNumber: `REF-${Math.floor(Math.random() * 900000 + 100000)}`,
@@ -719,6 +778,8 @@ function buyGame(game) {
 document.addEventListener('DOMContentLoaded', () => {
   console.log('Steam-like web app initialized.');
 
+  bootstrapAcl();
+
   initStore();
   initLibrary();
   initRatings();
@@ -728,6 +789,12 @@ document.addEventListener('DOMContentLoaded', () => {
   updateBalanceUI();
   setupAddBalance();
   setupSearch();
+  initAdminPanel({
+    onStoreUpdated: async () => {
+      allGames = await getStoreGames();
+      showStore();
+    }
+  });
   showStore();
 
   const recoveryOpen = document.getElementById('btn-recover-password');

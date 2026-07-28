@@ -1,4 +1,5 @@
 import { showStore, updateBalanceUI } from './main.js';
+import { DEFAULT_ROLES, bootstrapAcl, normalizeUserAcl } from './adminAcl.js';
 
 const AUTH_API_BASE = (() => {
   const protocol = window.location.protocol;
@@ -13,9 +14,21 @@ const AUTH_API_BASE = (() => {
   return '/api/auth';
 })();
 const DEMO_USERS_STORAGE_KEY = 'mateplay-demo-users';
+const MANUAL_ADMIN = Object.freeze({
+  identifier: 'admin@mateplay.com',
+  password: 'MatePlayAdmin2026!'
+});
 
 let accessToken = null;
 let authUser = null;
+
+function notifySessionChanged(user) {
+  window.dispatchEvent(new CustomEvent('mateplay:session-changed', {
+    detail: {
+      user: user || null
+    }
+  }));
+}
 
 function getStoredUsers() {
   try {
@@ -30,6 +43,50 @@ function saveStoredUsers(users) {
   localStorage.setItem(DEMO_USERS_STORAGE_KEY, JSON.stringify(users));
 }
 
+function normalizeIdentifier(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+function isManualAdminCredentials(identifier, password) {
+  return normalizeIdentifier(identifier) === MANUAL_ADMIN.identifier
+    && String(password || '') === MANUAL_ADMIN.password;
+}
+
+function upsertManualAdminUser() {
+  const users = getStoredUsers();
+  const existingIndex = users.findIndex((user) => {
+    const email = normalizeIdentifier(user.email);
+    const username = normalizeIdentifier(user.username);
+    return email === MANUAL_ADMIN.identifier || username === MANUAL_ADMIN.identifier;
+  });
+
+  const manualAdminUser = normalizeUserAcl({
+    id: existingIndex >= 0 ? users[existingIndex].id : Date.now(),
+    email: MANUAL_ADMIN.identifier,
+    username: 'admin',
+    password: MANUAL_ADMIN.password,
+    saldo: Number(existingIndex >= 0 ? users[existingIndex].saldo || 0 : 0),
+    role: DEFAULT_ROLES.ADMINISTRADOR,
+    permisos: ['*']
+  });
+
+  if (existingIndex >= 0) {
+    users[existingIndex] = { ...users[existingIndex], ...manualAdminUser };
+  } else {
+    users.push(manualAdminUser);
+  }
+
+  saveStoredUsers(users);
+  return {
+    id: manualAdminUser.id,
+    email: manualAdminUser.email,
+    username: manualAdminUser.username,
+    saldo: Number(manualAdminUser.saldo || 0),
+    role: manualAdminUser.role,
+    permisos: manualAdminUser.permisos
+  };
+}
+
 function getLoggedUser() {
   return JSON.parse(localStorage.getItem('usuarioLogueado') || 'null');
 }
@@ -38,7 +95,7 @@ function saveLoggedUser(user) {
   localStorage.setItem('usuarioLogueado', JSON.stringify(user));
 }
 
-function registerLocalUser({ email, username, password }) {
+function registerLocalUser({ email, username, password, role = DEFAULT_ROLES.CLIENTE }) {
   const users = getStoredUsers();
   const normalizedEmail = String(email).trim().toLowerCase();
   const normalizedUsername = String(username).trim();
@@ -47,20 +104,29 @@ function registerLocalUser({ email, username, password }) {
     return { success: false, message: 'El usuario o email ya están en uso' };
   }
 
-  const newUser = {
+  const newUser = normalizeUserAcl({
     id: Date.now(),
     email: normalizedEmail,
     username: normalizedUsername,
     password: String(password),
-    saldo: 0
-  };
+    saldo: 0,
+    role,
+    permisos: []
+  });
 
   users.push(newUser);
   saveStoredUsers(users);
 
   return {
     success: true,
-    user: { id: newUser.id, email: newUser.email, username: newUser.username, saldo: newUser.saldo }
+    user: {
+      id: newUser.id,
+      email: newUser.email,
+      username: newUser.username,
+      saldo: newUser.saldo,
+      role: newUser.role,
+      permisos: newUser.permisos
+    }
   };
 }
 
@@ -77,13 +143,17 @@ function loginLocalUser({ identifier, password }) {
     return { success: false, message: 'Credenciales inválidas' };
   }
 
+  const normalizedUser = normalizeUserAcl(matchingUser);
+
   return {
     success: true,
     user: {
-      id: matchingUser.id,
-      email: matchingUser.email,
-      username: matchingUser.username,
-      saldo: Number(matchingUser.saldo || 0)
+      id: normalizedUser.id,
+      email: normalizedUser.email,
+      username: normalizedUser.username,
+      saldo: Number(normalizedUser.saldo || 0),
+      role: normalizedUser.role,
+      permisos: normalizedUser.permisos
     }
   };
 }
@@ -106,9 +176,10 @@ function renderAuthActions(user) {
   if (!container) return;
 
   if (user) {
+    const roleBadge = user.role ? ` <span class="user-role-badge">(${escapeHtml(user.role)})</span>` : '';
     container.innerHTML = `
       <div class="user-section auth-logged-in" aria-live="polite">
-        <span class="user-name">Hola, ${escapeHtml(user.username)}</span>
+        <span class="user-name">Hola, ${escapeHtml(user.username)}${roleBadge}</span>
         <button class="button" id="btn-logout">Cerrar sesión</button>
       </div>
     `;
@@ -223,6 +294,18 @@ async function handleLoginSubmit(event) {
     return showFormMessage('Completa todos los campos correctamente.');
   }
 
+  if (isManualAdminCredentials(identifier, password)) {
+    accessToken = 'local-manual-admin-token';
+    authUser = upsertManualAdminUser();
+    saveLoggedUser(authUser);
+    renderAuthActions(authUser);
+    notifySessionChanged(authUser);
+    updateBalanceUI();
+    showFormMessage('Acceso manual de administrador habilitado.', 'success');
+    showStore();
+    return;
+  }
+
   try {
     const response = await fetch(`${AUTH_API_BASE}/login`, {
       method: 'POST',
@@ -237,19 +320,21 @@ async function handleLoginSubmit(event) {
     }
 
     accessToken = data.accessToken;
-    authUser = data.user;
+    authUser = normalizeUserAcl(data.user);
     authUser.saldo = Number(authUser.saldo || 0);
     saveLoggedUser(authUser);
     renderAuthActions(authUser);
+    notifySessionChanged(authUser);
     updateBalanceUI();
     showStore();
   } catch (error) {
     const localResult = loginLocalUser({ identifier, password });
     if (localResult.success) {
       accessToken = 'local-demo-token';
-      authUser = localResult.user;
+      authUser = normalizeUserAcl(localResult.user);
       saveLoggedUser(authUser);
       renderAuthActions(authUser);
+      notifySessionChanged(authUser);
       showFormMessage('Inicio de sesión correcto en modo local.', 'success');
       showStore();
       return;
@@ -267,6 +352,7 @@ async function handleRegisterSubmit(event) {
   const email = document.getElementById('register-email').value.trim();
   const username = document.getElementById('register-username').value.trim();
   const password = document.getElementById('register-password').value;
+  const requestedRole = DEFAULT_ROLES.CLIENTE;
 
   if (!validateEmail(email)) {
     return showFormMessage('Ingresa un email válido.');
@@ -293,19 +379,21 @@ async function handleRegisterSubmit(event) {
     }
 
     accessToken = data.accessToken;
-    authUser = data.user;
+    authUser = normalizeUserAcl(data.user);
     authUser.saldo = Number(authUser.saldo || 0);
     saveLoggedUser(authUser);
     renderAuthActions(authUser);
+    notifySessionChanged(authUser);
     updateBalanceUI();
     showStore();
   } catch (error) {
-    const localResult = registerLocalUser({ email, username, password });
+    const localResult = registerLocalUser({ email, username, password, role: requestedRole });
     if (localResult.success) {
       accessToken = 'local-demo-token';
-      authUser = localResult.user;
+      authUser = normalizeUserAcl(localResult.user);
       saveLoggedUser(authUser);
       renderAuthActions(authUser);
+      notifySessionChanged(authUser);
       showFormMessage('Registro completado en modo local.', 'success');
       showStore();
       return;
@@ -374,8 +462,10 @@ async function loadAuthenticatedUser() {
     }
 
     const data = await response.json();
-    authUser = data.user;
+    authUser = normalizeUserAcl(data.user);
+    saveLoggedUser(authUser);
     renderAuthActions(authUser);
+    notifySessionChanged(authUser);
     return true;
   } catch (error) {
     console.error('Load authenticated user failed', error);
@@ -384,10 +474,13 @@ async function loadAuthenticatedUser() {
 }
 
 async function restoreSession() {
+  bootstrapAcl();
   const storedUser = getLoggedUser();
   if (storedUser) {
-    authUser = storedUser;
+    authUser = normalizeUserAcl(storedUser);
+    saveLoggedUser(authUser);
     renderAuthActions(authUser);
+    notifySessionChanged(authUser);
     updateBalanceUI();
     return;
   }
@@ -396,12 +489,14 @@ async function restoreSession() {
     const refreshed = await refreshAccessToken();
     if (!refreshed) {
       renderAuthActions(null);
+      notifySessionChanged(null);
       return;
     }
     await loadAuthenticatedUser();
   } catch (error) {
     console.error('Restore session failed', error);
     renderAuthActions(null);
+    notifySessionChanged(null);
   }
 }
 
@@ -418,6 +513,7 @@ async function logoutUser() {
   authUser = null;
   localStorage.removeItem('usuarioLogueado');
   renderAuthActions(null);
+  notifySessionChanged(null);
   showStore();
 }
 

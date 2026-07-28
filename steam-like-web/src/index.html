@@ -41,6 +41,25 @@
   <main id="main-content">
     <!-- Aquí se cargan dinámicamente las secciones -->
   </main>
+
+  <div id="admin-panel-backdrop" class="admin-panel-backdrop" style="display:none;">
+    <div id="admin-panel-dropdown" class="admin-panel-modal card" role="dialog" aria-modal="true" aria-label="Panel de gestion">
+      <div class="admin-panel-header">
+        <h3>Panel de Gestion</h3>
+        <button type="button" class="admin-close" id="admin-panel-close" aria-label="Cerrar panel">×</button>
+      </div>
+      <div class="admin-tabs">
+        <button class="button" data-admin-tab="users-roles" type="button">Gestion de Usuarios y Roles</button>
+        <button class="button button-secondary" data-admin-tab="reports" type="button">Reportes y Estadisticas</button>
+      </div>
+      <section id="admin-users-roles-section"></section>
+      <section id="admin-reports-section" style="display:none;"></section>
+    </div>
+  </div>
+
+  <div id="admin-panel" class="admin-panel">
+    <button class="button button-secondary" id="admin-panel-toggle" style="display:none;">Panel de Gestion</button>
+  </div>
   <script src="js/auth.js" type="module"></script>
   <script src="js/main.js" type="module"></script>
 
