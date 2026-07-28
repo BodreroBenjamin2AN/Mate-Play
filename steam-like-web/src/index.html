@@ -13,19 +13,27 @@
       <div class="logo-section">
         <img src="assets/matee.png" alt="Mate-Play Logo" class="logo">
       </div>
-      <nav class="main-nav">
-        <a href="#" id="nav-store" class="active">TIENDA</a>
-        <a href="#" id="nav-library">BIBLIOTECA</a>
-        <a href="#" id="nav-workshop">WORKSHOP</a>
-      </nav>
+      <div class="header-middle">
+        <nav class="main-nav">
+          <a href="#" id="nav-store" class="active">TIENDA</a>
+          <a href="#" id="nav-library">BIBLIOTECA</a>
+          <a href="#" id="nav-workshop">WORKSHOP</a>
+        </nav>
+        <div class="search-section">
+          <input type="text" placeholder="Buscar en la tienda">
+          <button class="search-btn">🔍</button>
+        </div>
+      </div>
       <div class="right-section">
         <div id="auth-actions" class="auth-actions">
           <button class="button button-secondary" id="btn-login">Iniciar sesión</button>
           <button class="button" id="btn-register">Registrarse</button>
         </div>
-        <div class="search-section">
-          <input type="text" placeholder="Buscar en la tienda">
-          <button class="search-btn">🔍</button>
+        <div class="balance-panel">
+          <span>Saldo:</span>
+          <strong id="user-balance">$0.00 ARS</strong>
+          <input id="balance-amount" type="number" min="1" placeholder="Monto ARS">
+          <button class="button button-secondary" id="btn-add-saldo">Agregar saldo</button>
         </div>
       </div>
     </div>
@@ -35,6 +43,18 @@
   </main>
   <script src="js/auth.js" type="module"></script>
   <script src="js/main.js" type="module"></script>
+
+  <div id="password-recovery-modal" class="modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);align-items:center;justify-content:center;z-index:1000;">
+    <div class="modal-content" style="background:#121212;color:#fff;padding:1.5rem;border-radius:12px;max-width:420px;margin:0 auto;">
+      <h2 style="margin-top:0;">Recuperar contraseña</h2>
+      <p>Ingresa tu correo para restablecer tu contraseña de MatePlay.</p>
+      <input id="recovery-email" type="email" placeholder="Correo electrónico" style="width:100%;padding:0.75rem;margin:0.75rem 0;border-radius:8px;border:1px solid #333;background:#181818;color:#fff;">
+      <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+        <button class="button" id="btn-recover-password" style="flex:1;">Enviar</button>
+        <button class="button button-secondary" id="btn-close-recovery" style="flex:1;">Cerrar</button>
+      </div>
+    </div>
+  </div>
 
     <footer class="steam-footer">
     <div class="footer-content">

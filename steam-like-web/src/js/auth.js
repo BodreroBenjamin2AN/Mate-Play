@@ -1,4 +1,4 @@
-import { showStore } from './main.js';
+import { showStore, updateBalanceUI } from './main.js';
 
 const AUTH_API_BASE = (() => {
   const protocol = window.location.protocol;
@@ -30,6 +30,14 @@ function saveStoredUsers(users) {
   localStorage.setItem(DEMO_USERS_STORAGE_KEY, JSON.stringify(users));
 }
 
+function getLoggedUser() {
+  return JSON.parse(localStorage.getItem('usuarioLogueado') || 'null');
+}
+
+function saveLoggedUser(user) {
+  localStorage.setItem('usuarioLogueado', JSON.stringify(user));
+}
+
 function registerLocalUser({ email, username, password }) {
   const users = getStoredUsers();
   const normalizedEmail = String(email).trim().toLowerCase();
@@ -43,7 +51,8 @@ function registerLocalUser({ email, username, password }) {
     id: Date.now(),
     email: normalizedEmail,
     username: normalizedUsername,
-    password: String(password)
+    password: String(password),
+    saldo: 0
   };
 
   users.push(newUser);
@@ -51,7 +60,7 @@ function registerLocalUser({ email, username, password }) {
 
   return {
     success: true,
-    user: { id: newUser.id, email: newUser.email, username: newUser.username }
+    user: { id: newUser.id, email: newUser.email, username: newUser.username, saldo: newUser.saldo }
   };
 }
 
@@ -70,7 +79,12 @@ function loginLocalUser({ identifier, password }) {
 
   return {
     success: true,
-    user: { id: matchingUser.id, email: matchingUser.email, username: matchingUser.username }
+    user: {
+      id: matchingUser.id,
+      email: matchingUser.email,
+      username: matchingUser.username,
+      saldo: Number(matchingUser.saldo || 0)
+    }
   };
 }
 
@@ -153,6 +167,7 @@ function renderLoginForm(event) {
           <input id="login-password" name="password" type="password" autocomplete="current-password" required>
           <button class="button" type="submit">Entrar</button>
         </form>
+        <p class="auth-link">¿Olvidaste tu contraseña? <a href="#" id="open-recovery">Recuperar aquí</a></p>
         <p class="auth-switch">¿No tienes cuenta? <a href="#" id="switch-to-register">Regístrate</a></p>
       </div>
     </section>
@@ -160,6 +175,11 @@ function renderLoginForm(event) {
 
   document.getElementById('login-form').addEventListener('submit', handleLoginSubmit);
   document.getElementById('switch-to-register').addEventListener('click', renderRegisterForm);
+  document.getElementById('open-recovery').addEventListener('click', (e) => {
+    e.preventDefault();
+    const modal = document.getElementById('password-recovery-modal');
+    if (modal) modal.style.display = 'flex';
+  });
 }
 
 function renderRegisterForm(event) {
@@ -218,13 +238,17 @@ async function handleLoginSubmit(event) {
 
     accessToken = data.accessToken;
     authUser = data.user;
+    authUser.saldo = Number(authUser.saldo || 0);
+    saveLoggedUser(authUser);
     renderAuthActions(authUser);
+    updateBalanceUI();
     showStore();
   } catch (error) {
     const localResult = loginLocalUser({ identifier, password });
     if (localResult.success) {
       accessToken = 'local-demo-token';
       authUser = localResult.user;
+      saveLoggedUser(authUser);
       renderAuthActions(authUser);
       showFormMessage('Inicio de sesión correcto en modo local.', 'success');
       showStore();
@@ -270,13 +294,17 @@ async function handleRegisterSubmit(event) {
 
     accessToken = data.accessToken;
     authUser = data.user;
+    authUser.saldo = Number(authUser.saldo || 0);
+    saveLoggedUser(authUser);
     renderAuthActions(authUser);
+    updateBalanceUI();
     showStore();
   } catch (error) {
     const localResult = registerLocalUser({ email, username, password });
     if (localResult.success) {
       accessToken = 'local-demo-token';
       authUser = localResult.user;
+      saveLoggedUser(authUser);
       renderAuthActions(authUser);
       showFormMessage('Registro completado en modo local.', 'success');
       showStore();
@@ -356,6 +384,14 @@ async function loadAuthenticatedUser() {
 }
 
 async function restoreSession() {
+  const storedUser = getLoggedUser();
+  if (storedUser) {
+    authUser = storedUser;
+    renderAuthActions(authUser);
+    updateBalanceUI();
+    return;
+  }
+
   try {
     const refreshed = await refreshAccessToken();
     if (!refreshed) {
@@ -380,6 +416,7 @@ async function logoutUser() {
   }
   accessToken = null;
   authUser = null;
+  localStorage.removeItem('usuarioLogueado');
   renderAuthActions(null);
   showStore();
 }
@@ -391,6 +428,10 @@ function initAuthUI() {
 document.addEventListener('DOMContentLoaded', () => {
   initAuthUI();
   restoreSession();
+});
+
+window.addEventListener('openLoginModal', () => {
+  renderLoginForm();
 });
 
 export { accessToken, authUser, fetchWithAuth, loadAuthenticatedUser };
