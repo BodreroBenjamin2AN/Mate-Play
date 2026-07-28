@@ -89,7 +89,7 @@ export function generateReceipt(purchaseDetails) {
     const downloadButton = document.createElement('button');
     downloadButton.className = 'receipt-download-button';
     downloadButton.textContent = 'Descargar PNG';
-    downloadButton.addEventListener('click', () => downloadReceiptAsPng(receiptCard));
+    downloadButton.addEventListener('click', () => downloadReceiptAsPng(receiptCard, purchaseDetails.receiptId));
     receiptCard.appendChild(downloadButton);
 
     setTimeout(() => {
@@ -97,7 +97,7 @@ export function generateReceipt(purchaseDetails) {
     }, 20);
 }
 
-function downloadReceiptAsPng(receiptCard) {
+function downloadReceiptAsPng(receiptCard, receiptId) {
     const { width, height } = receiptCard.getBoundingClientRect();
     const clonedCard = receiptCard.cloneNode(true);
     clonedCard.querySelector('.receipt-close-button')?.remove();
@@ -141,7 +141,7 @@ function downloadReceiptAsPng(receiptCard) {
         if (!blob) return;
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
-        link.download = `comprobante-${purchaseDetails.receiptId}.png`;
+        link.download = `comprobante-${receiptId}.png`;
         document.body.appendChild(link);
         link.click();
         link.remove();
