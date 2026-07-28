@@ -1,5 +1,7 @@
 ﻿// This file initializes the application, sets up event listeners, and manages the overall functionality of the web app.
 
+import { generateReceipt } from './receipt.js';
+
 let allGames = [];
 
 function initStore() {
@@ -87,6 +89,78 @@ function isGameOwnedByUser(user, game) {
   return getAcquiredGamesForUser(user).some((item) => String(item.id) === String(game.id));
 }
 
+function getStoredRatings() {
+  return JSON.parse(localStorage.getItem('mateplay-game-ratings') || '{}');
+}
+
+function saveStoredRatings(ratings) {
+  localStorage.setItem('mateplay-game-ratings', JSON.stringify(ratings));
+}
+
+function getUserRatingForContent(contentId, userId) {
+  const ratings = getStoredRatings()[contentId] || [];
+  const existing = ratings.find((entry) => String(entry.userId) === String(userId));
+  return existing ? Number(existing.rating) : 0;
+}
+
+function getUserRatingForGame(gameId, userId) {
+  return getUserRatingForContent(gameId, userId);
+}
+
+function getContentRatingSummary(contentId, baseAverage = 0, baseCount = 0) {
+  const stored = getStoredRatings()[contentId] || [];
+  const storedTotal = stored.reduce((sum, item) => sum + Number(item.rating), 0);
+  const totalRatings = baseCount + stored.length;
+  const totalScore = baseAverage * baseCount + storedTotal;
+  return {
+    average: totalRatings ? totalScore / totalRatings : 0,
+    totalRatings,
+    users: stored
+  };
+}
+
+function getGameRatingSummary(gameId) {
+  const game = allGames.find((item) => String(item.id) === String(gameId));
+  return getContentRatingSummary(gameId, Number(game?.ratings?.average || 0), Number(game?.ratings?.totalRatings || 0));
+}
+
+function getUserNameById(userId) {
+  const users = getUsers();
+  const user = users.find((item) => String(item.id) === String(userId));
+  return user ? user.username : `Usuario ${userId}`;
+}
+
+function submitContentRating(contentId, userId, rating) {
+  const ratings = getStoredRatings();
+  const contentRatings = ratings[contentId] || [];
+  const existing = contentRatings.find((entry) => String(entry.userId) === String(userId));
+  if (existing) {
+    existing.rating = Number(rating);
+    existing.date = new Date().toISOString();
+  } else {
+    contentRatings.push({ userId, rating: Number(rating), date: new Date().toISOString() });
+  }
+  ratings[contentId] = contentRatings;
+  saveStoredRatings(ratings);
+}
+
+function renderRatingsListMarkup(contentId) {
+  const summary = getContentRatingSummary(contentId);
+  if (summary.users.length === 0) {
+    return '<p class="rating-empty">Sé el primero en valorar esto.</p>';
+  }
+  return summary.users
+    .slice(-5)
+    .reverse()
+    .map((entry) => `
+      <div class="rating-entry">
+        <span>${escapeHtml(getUserNameById(entry.userId))}</span>
+        <span>${renderStars(entry.rating)}</span>
+      </div>
+    `)
+    .join('');
+}
+
 function showLibrary() {
   setActiveNav('nav-library');
   const main = document.getElementById('main-content');
@@ -100,13 +174,18 @@ function showLibrary() {
     ${!usuario ? '<div class="card"><p>Debes iniciar sesión para ver tu biblioteca.</p><button class="button" id="btn-open-login">Iniciar sesión</button></div>' : ''}
     <div id="library-list" class="game-grid">
       ${usuario && acquired.length === 0 ? '<p>No tienes juegos en tu biblioteca.</p>' : ''}
-      ${acquired.map((game) => `
+      ${acquired.map((game) => {
+        const rating = getGameRatingSummary(game.id);
+        return `
         <div class="game-card">
           <img src="assets/${game.image}" alt="${game.title}">
           <div class="game-title">${game.title}</div>
+          <div class="game-card-rating">${renderStars(rating.average)} <span class="rating-number">(${rating.totalRatings})</span></div>
+          <button class="button" data-game-id="${game.id}" data-action="view-details">Ver detalles</button>
           <button class="button button-secondary remove-from-library" data-game-id="${game.id}">Eliminar</button>
         </div>
-      `).join('')}
+      `;
+      }).join('')}
     </div>
   `;
 
@@ -117,6 +196,16 @@ function showLibrary() {
     }
     return;
   }
+
+  document.querySelectorAll('.game-card button[data-action="view-details"]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const gameId = button.getAttribute('data-game-id');
+      const gameItem = allGames.find((item) => String(item.id) === String(gameId));
+      if (gameItem) {
+        renderGameDetail(gameItem);
+      }
+    });
+  });
 
   document.querySelectorAll('.remove-from-library').forEach((button) => {
     button.addEventListener('click', () => {
@@ -203,7 +292,9 @@ async function showModsForGame(gameId) {
     <h2 class="section-title">Workshop: ${game ? game.title : ''}</h2>
     <a href="#" class="back-to-workshop" style="color:var(--primary);margin-bottom:1rem;display:inline-block;">&larr; Volver a mis juegos</a>
     <div class="workshop-mod-list">
-      ${mods.length === 0 ? '<p>No hay mods disponibles para este juego.</p>' : mods.map((mod) => `
+      ${mods.length === 0 ? '<p>No hay mods disponibles para este juego.</p>' : mods.map((mod) => {
+        const summary = getContentRatingSummary(mod.id);
+        return `
         <div class="workshop-mod-item">
           <img src="assets/${mod.image || 'mod-placeholder.jpg'}" class="workshop-mod-thumb" alt="${mod.title}">
           <div class="workshop-mod-info">
@@ -211,10 +302,23 @@ async function showModsForGame(gameId) {
             <div class="workshop-mod-desc">${mod.description}</div>
             <div class="workshop-mod-tags">${mod.tags ? mod.tags.join(', ') : ''}</div>
             <div class="workshop-mod-size">${mod.size}</div>
+            <div class="mod-rating-summary">${renderStars(summary.average)} <span class="rating-number">(${summary.totalRatings})</span></div>
+            <form class="workshop-mod-form" data-mod-id="${mod.id}">
+              <label>Valora este mod</label>
+              <div class="mod-rating-row">
+                <select class="mod-rating-value">
+                  ${[1,2,3,4,5].map((n) => `
+                    <option value="${n}" ${getUserRatingForContent(mod.id, usuario?.id) === n ? 'selected' : ''}>${n} estrella${n === 1 ? '' : 's'}</option>
+                  `).join('')}
+                </select>
+                <button class="button button-secondary" type="submit">Valorar</button>
+              </div>
+            </form>
           </div>
           <button class="workshop-mod-download">Descargar</button>
         </div>
-      `).join('')}
+      `;
+      }).join('')}
     </div>
   `;
 
@@ -227,6 +331,22 @@ async function showModsForGame(gameId) {
     button.onclick = () => {
       alert('Descarga simulada del mod.');
     };
+  });
+
+  document.querySelectorAll('.workshop-mod-form').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const usuario = getLoggedUser();
+      if (!usuario) {
+        alert('Debes iniciar sesión para valorar mods.');
+        redirectToLogin();
+        return;
+      }
+      const modId = form.getAttribute('data-mod-id');
+      const ratingValue = Number(form.querySelector('.mod-rating-value').value);
+      submitContentRating(modId, usuario.id, ratingValue);
+      showModsForGame(gameId);
+    });
   });
 }
 
@@ -247,6 +367,7 @@ function renderGameGrid(games) {
               <span class="new-price">AR$S ${game.price}</span>
             </div>
             <div class="game-title">${game.title}</div>
+            <button class="button view-details" type="button" data-game-id="${game.id}">Ver detalles</button>
           </div>
         `).join('')}
       </div>
@@ -256,6 +377,17 @@ function renderGameGrid(games) {
   document.querySelectorAll('.game-card').forEach((card) => {
     card.addEventListener('click', () => {
       const gameId = card.getAttribute('data-game-id');
+      const game = allGames.find((item) => item.id == gameId);
+      if (game) {
+        renderGameDetail(game);
+      }
+    });
+  });
+
+  document.querySelectorAll('.view-details').forEach((button) => {
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const gameId = button.getAttribute('data-game-id');
       const game = allGames.find((item) => item.id == gameId);
       if (game) {
         renderGameDetail(game);
@@ -295,8 +427,11 @@ function setupSearch() {
 }
 
 function renderGameDetail(game) {
+  const usuario = getLoggedUser();
   const main = document.getElementById('main-content');
   if (!main) return;
+
+  const userRatingValue = usuario ? getUserRatingForGame(game.id, usuario.id) : 0;
 
   main.innerHTML = `
     <section class="game-detail-section">
@@ -327,8 +462,28 @@ function renderGameDetail(game) {
           </div>
           <div class="game-detail-rating">
             <span>Valoración:</span>
-            ${renderStars(game.ratings?.average || 0)}
-            <span class="rating-number">(${game.ratings?.totalRatings || 0} reseñas)</span>
+            ${renderStars(getGameRatingSummary(game.id).average)}
+            <span class="rating-number">(${getGameRatingSummary(game.id).totalRatings} reseñas)</span>
+          </div>
+          ${usuario && isGameOwnedByUser(usuario, game) ? `
+          <div class="rating-form-card">
+            <h3>Tu valoración</h3>
+            <form id="rating-form">
+              <label for="rating-value">Puntaje</label>
+              <select id="rating-value">
+                ${[1,2,3,4,5].map((n) => `
+                  <option value="${n}" ${userRatingValue === n ? 'selected' : ''}>${n} estrella${n === 1 ? '' : 's'}</option>
+                `).join('')}
+              </select>
+              <button class="button" type="submit">Enviar valoración</button>
+            </form>
+          </div>
+          ` : `<p class="rating-notice">Compra este juego para dejar tu valoración.</p>`}
+          <div class="rating-list-section">
+            <h3>Valoraciones recientes</h3>
+            <div id="ratings-list" class="ratings-list">
+              ${renderRatingsListMarkup(game.id)}
+            </div>
           </div>
           <button class="button buy-btn" id="buy-game-button">Comprar</button>
         </div>
@@ -355,6 +510,22 @@ function renderGameDetail(game) {
   if (buyButton) {
     buyButton.onclick = () => requireLoginToBuy(game);
   }
+
+  const ratingForm = document.getElementById('rating-form');
+  if (ratingForm) {
+    ratingForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const usuario = getLoggedUser();
+      if (!usuario) {
+        alert('Debes iniciar sesión para valorar el juego.');
+        redirectToLogin();
+        return;
+      }
+      const value = Number(document.getElementById('rating-value').value);
+      submitContentRating(game.id, usuario.id, value);
+      renderGameDetail(game);
+    });
+  }
 }
 
 function renderStars(rating) {
@@ -362,6 +533,15 @@ function renderStars(rating) {
   const half = rating % 1 >= 0.5 ? 1 : 0;
   const empty = 5 - full - half;
   return `${'★'.repeat(full)}${half ? '½' : ''}${'☆'.repeat(empty)}`.replace(/\s+/g, '');
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
 }
 
 function getUsers() {
@@ -519,7 +699,21 @@ function buyGame(game) {
 
   acquired.push(game);
   saveAcquiredGamesForUser(usuario, acquired);
+
+  const receiptData = {
+    receiptId: `CMP-${Date.now()}`,
+    referenceNumber: `REF-${Math.floor(Math.random() * 900000 + 100000)}`,
+    issueDate: new Date(),
+    gameTitle: game.title,
+    gameId: game.id,
+    gameDescription: game.description || '',
+    price: price,
+    paymentMethod: 'Saldo MatePlay',
+  };
+
+  generateReceipt(receiptData);
   alert('¡Compra exitosa!');
+  renderGameDetail(game);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
