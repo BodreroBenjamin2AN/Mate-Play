@@ -1,0 +1,4 @@
+node_modules/
+.env
+steam-like-web/backend/data/
+steam-like-web/backend/backups/

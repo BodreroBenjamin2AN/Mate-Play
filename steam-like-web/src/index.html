@@ -1,89 +1,112 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Steam-like Platform</title>
-    <link rel="stylesheet" href="css/styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1220">
+  <title>Mate-Play</title>
+  <link rel="icon" href="assets/matee.png">
+  <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Saltar al contenido</a>
 
-  <header>
-    <div class="top-bar">
-      <div class="logo-section">
-        <img src="assets/matee.png" alt="Mate-Play Logo" class="logo">
-      </div>
-      <div class="header-middle">
-        <nav class="main-nav">
-          <a href="#" id="nav-store" class="active">TIENDA</a>
-          <a href="#" id="nav-library">BIBLIOTECA</a>
-          <a href="#" id="nav-workshop">WORKSHOP</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="header-top">
+        <a href="#" class="brand" id="brand-home" aria-label="Mate-Play: ir a la tienda">
+          <img src="assets/matee.png" alt="" class="logo" width="44" height="44">
+          <span class="brand-name">Mate<span>Play</span></span>
+        </a>
+        <nav class="main-nav" aria-label="Secciones">
+          <a href="#" id="nav-store" class="active">Tienda</a>
+          <a href="#" id="nav-library">Biblioteca</a>
+          <a href="#" id="nav-workshop">Workshop</a>
         </nav>
-        <div class="search-section">
-          <input type="text" placeholder="Buscar en la tienda">
-          <button class="search-btn">🔍</button>
-        </div>
-      </div>
-      <div class="right-section">
         <div id="auth-actions" class="auth-actions">
           <button class="button button-secondary" id="btn-login">Iniciar sesión</button>
           <button class="button" id="btn-register">Registrarse</button>
         </div>
+      </div>
+      <div class="header-tools">
+        <div class="search-section" role="search">
+          <label for="store-search" class="sr-only">Buscar en la tienda</label>
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <input type="search" id="store-search" placeholder="Buscar en la tienda" autocomplete="off">
+        </div>
         <div class="balance-panel">
-          <span>Saldo:</span>
+          <span class="balance-label">Saldo</span>
           <strong id="user-balance">$0.00 ARS</strong>
-          <input id="balance-amount" type="number" min="1" placeholder="Monto ARS">
-          <button class="button button-secondary" id="btn-add-saldo">Agregar saldo</button>
+          <label for="balance-amount" class="sr-only">Monto a agregar, en pesos</label>
+          <input id="balance-amount" type="number" min="1" inputmode="decimal" placeholder="Monto">
+          <button class="button button-small" id="btn-add-saldo"><span class="label-long">Agregar saldo</span><span class="label-short">Agregar</span></button>
         </div>
       </div>
     </div>
+    <div class="flag-stripe" aria-hidden="true"></div>
   </header>
+
   <main id="main-content">
     <!-- Aquí se cargan dinámicamente las secciones -->
   </main>
 
   <div id="admin-panel-backdrop" class="admin-panel-backdrop" style="display:none;">
-    <div id="admin-panel-dropdown" class="admin-panel-modal card" role="dialog" aria-modal="true" aria-label="Panel de gestion">
+    <div id="admin-panel-dropdown" class="admin-panel-modal" role="dialog" aria-modal="true" aria-label="Panel de gestión">
       <div class="admin-panel-header">
-        <h3>Panel de Gestion</h3>
+        <h3>Panel de gestión</h3>
         <button type="button" class="admin-close" id="admin-panel-close" aria-label="Cerrar panel">×</button>
       </div>
-      <div class="admin-tabs">
-        <button class="button" data-admin-tab="users-roles" type="button">Gestion de Usuarios y Roles</button>
-        <button class="button button-secondary" data-admin-tab="reports" type="button">Reportes y Estadisticas</button>
+      <div class="admin-tabs" role="tablist">
+        <button class="button" data-admin-tab="users-roles" type="button" role="tab">Usuarios y roles</button>
+        <button class="button button-secondary" data-admin-tab="store" type="button" role="tab">Tienda</button>
+        <button class="button button-secondary" data-admin-tab="reports" type="button" role="tab">Dashboard</button>
+        <button class="button button-secondary" data-admin-tab="audit" type="button" role="tab">Auditoría</button>
+        <button class="button button-secondary" data-admin-tab="backups" type="button" role="tab">Backups</button>
       </div>
-      <section id="admin-users-roles-section"></section>
-      <section id="admin-reports-section" style="display:none;"></section>
+      <section id="admin-users-roles-section" aria-label="Usuarios y roles"></section>
+      <section id="admin-store-section" aria-label="Gestión de la tienda" style="display:none;"></section>
+      <section id="admin-reports-section" aria-label="Dashboard" style="display:none;"></section>
+      <section id="admin-audit-section" aria-label="Auditoría" style="display:none;"></section>
+      <section id="admin-backups-section" aria-label="Backups" style="display:none;"></section>
     </div>
   </div>
 
   <div id="admin-panel" class="admin-panel">
-    <button class="button button-secondary" id="admin-panel-toggle" style="display:none;">Panel de Gestion</button>
+    <button class="button" id="admin-panel-toggle" style="display:none;" aria-label="Panel de gestión">
+      <svg class="fab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"></path><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"></path></svg>
+      <span class="fab-label">Panel de gestión</span>
+    </button>
   </div>
   <script src="js/auth.js" type="module"></script>
   <script src="js/main.js" type="module"></script>
 
-  <div id="password-recovery-modal" class="modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);align-items:center;justify-content:center;z-index:1000;">
-    <div class="modal-content" style="background:#121212;color:#fff;padding:1.5rem;border-radius:12px;max-width:420px;margin:0 auto;">
-      <h2 style="margin-top:0;">Recuperar contraseña</h2>
-      <p>Ingresa tu correo para restablecer tu contraseña de MatePlay.</p>
-      <input id="recovery-email" type="email" placeholder="Correo electrónico" style="width:100%;padding:0.75rem;margin:0.75rem 0;border-radius:8px;border:1px solid #333;background:#181818;color:#fff;">
-      <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
-        <button class="button" id="btn-recover-password" style="flex:1;">Enviar</button>
-        <button class="button button-secondary" id="btn-close-recovery" style="flex:1;">Cerrar</button>
+  <div id="password-recovery-modal" class="modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="recovery-title">
+    <div class="modal-content">
+      <h2 id="recovery-title">Recuperar contraseña</h2>
+      <p>La recuperación por correo todavía no está disponible.</p>
+      <p>Si olvidaste tu contraseña, pide a un administrador de Mate-Play que la restablezca. Si recuerdas la actual, puedes cambiarla desde "Cambiar contraseña" después de iniciar sesión.</p>
+      <div class="modal-actions">
+        <button class="button button-secondary" id="btn-close-recovery">Cerrar</button>
       </div>
     </div>
   </div>
 
-    <footer class="steam-footer">
-    <div class="footer-content">
-      <div class="footer-logos">
-        <img src="assets/matee.png" alt="Mate-Play Logo" class="footer-logo">
+  <footer class="site-footer">
+    <div class="flag-stripe" aria-hidden="true"></div>
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <img src="assets/matee.png" alt="" class="footer-logo" width="56" height="56">
+        <div>
+          <p class="brand-name">Mate<span>Play</span></p>
+          <p class="footer-tagline">Juegos y mods, con un mate de por medio.</p>
+        </div>
       </div>
-      <button class="button add-balance-btn-footer">Agregar saldo</button>
-      <div class="footer-text">
-        <p>© 2025 Mate-Play. Todos los derechos reservados. Todas las marcas registradas pertenecen a sus respectivos dueños en EE. UU. y otros países.<br>
-      </div>
+      <nav class="footer-nav" aria-label="Secciones (pie de página)">
+        <a href="#" data-go="nav-store">Tienda</a>
+        <a href="#" data-go="nav-library">Biblioteca</a>
+        <a href="#" data-go="nav-workshop">Workshop</a>
+      </nav>
+      <p class="footer-legal">© 2026 Mate-Play. Todos los derechos reservados. Las marcas registradas pertenecen a sus respectivos dueños.</p>
     </div>
   </footer>
 

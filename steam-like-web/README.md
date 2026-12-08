@@ -36,9 +36,28 @@ steam-like-web
 
 ## Setup Instructions
 
-1. Clone the repository to your local machine.
-2. Open the `src/index.html` file in a web browser to view the application.
-3. Ensure that all JavaScript files are linked correctly for full functionality.
+Requisitos: Node.js 22.13 o superior (usa la base SQLite incluida en Node, `node:sqlite`).
+
+1. `cd backend && npm install`
+2. Copia `backend/.env.example` como `backend/.env` y completa:
+   - `JWT_ACCESS_SECRET`: mínimo 32 caracteres aleatorios. El servidor no arranca con un valor por defecto.
+   - `AUDIT_HMAC_SECRET`: otro secreto distinto, también de 32 caracteres o más. Firma la cadena de auditoría; no lo cambies después, o los registros viejos dejan de poder verificarse.
+   - `ADMIN_EMAIL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`: el administrador inicial. Se crea una sola vez.
+3. `npm start` y abre http://localhost:4000. El backend sirve también el frontend.
+4. `npm test` corre los tests del backend.
+
+Los datos (usuarios, roles, juegos, saldo, compras y reseñas) se guardan en `backend/data/mateplay.sqlite`, que no se sube al repositorio. La primera vez se carga el catálogo de `src/assets/games.json`.
+
+## Seguridad
+
+- Usuarios, roles y permisos viven en el servidor. El frontend no puede darse permisos a sí mismo.
+- Contraseñas con scrypt, bloqueo de cuenta tras 5 intentos fallidos y rate limit por IP.
+- Sesión: access token JWT de 15 minutos en memoria y refresh token opaco en cookie httpOnly, rotado en cada uso y con detección de reutilización.
+- Cambiar la contraseña cierra todas las demás sesiones.
+- Auditoría de sólo escritura con cadena HMAC verificable, consultable y exportable desde el panel (permiso `ver_auditoria`).
+- Dashboard de ventas, usuarios y seguridad por período (7, 30 o 90 días) con comparación contra el período anterior (permiso `ver_reportes`).
+- Backups: automáticos con retención, manuales desde el panel o con `npm run backup`, firmados y verificados, y restauración que se aplica al reiniciar (permiso `gestionar_backups`).
+- El plan para los módulos de administración está en [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Usage Guidelines
 

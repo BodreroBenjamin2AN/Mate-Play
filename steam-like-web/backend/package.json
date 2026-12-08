@@ -1,11 +1,16 @@
 {
   "name": "mate-play-auth",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
-  "description": "Backend seguro de autenticación para Mate-Play.",
+  "description": "Backend de Mate-Play: autenticación, seguridad y API de administración.",
   "main": "server.js",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "backup": "node scripts/backup.js",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",

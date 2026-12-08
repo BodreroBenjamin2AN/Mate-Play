@@ -1,72 +1,71 @@
-﻿// This file initializes the application, sets up event listeners, and manages the overall functionality of the web app.
+﻿// Inicializa la aplicación: navegación, tienda, biblioteca, workshop y saldo. Los datos vienen de la API.
 
 import { generateReceipt } from './receipt.js';
-import {
-  bootstrapAcl,
-  deleteRatingEntry,
-  getStoreGames,
-  hasPermission,
-  initAdminPanel,
-  trackModDownload,
-  trackSale
-} from './adminAcl.js';
+import { hasPermission, initAdminPanel } from './adminAcl.js';
+import { escapeHtml } from './api.js';
+import { apiRequest, updateSessionBalance } from './auth.js';
+import { bindReviews, renderReviewForm, renderReviewList, renderReviewSummary, starsText } from './reviews.js';
 
 let allGames = [];
 
-function initStore() {
-  // Logic to initialize the store
-}
-
-function initLibrary() {
-  // Logic to initialize the library
-}
-
-function initRatings() {
-  // Logic to initialize ratings
-}
-
-function initWorkshop() {
-  // Logic to initialize the workshop
-}
-
 function setActiveNav(id) {
-  document.querySelectorAll('.main-nav a').forEach((link) => link.classList.remove('active'));
+  document.querySelectorAll('.main-nav a').forEach((link) => {
+    link.classList.remove('active');
+    link.removeAttribute('aria-current');
+  });
   const activeNav = document.getElementById(id);
   if (activeNav) {
     activeNav.classList.add('active');
+    activeNav.setAttribute('aria-current', 'page');
   }
 }
 
 function setupNavHandlers() {
-  const storeNav = document.getElementById('nav-store');
-  const libraryNav = document.getElementById('nav-library');
-  const workshopNav = document.getElementById('nav-workshop');
-
-  if (storeNav) {
-    storeNav.addEventListener('click', (event) => {
+  const handlers = {
+    'nav-store': showStore,
+    'nav-library': showLibrary,
+    'nav-workshop': showWorkshop
+  };
+  Object.entries(handlers).forEach(([id, handler]) => {
+    document.getElementById(id)?.addEventListener('click', (event) => {
       event.preventDefault();
-      showStore();
+      handler();
     });
-  }
+  });
 
-  if (libraryNav) {
-    libraryNav.addEventListener('click', (event) => {
+  // El logo y los enlaces del pie reutilizan la navegación principal.
+  document.getElementById('brand-home')?.addEventListener('click', (event) => {
+    event.preventDefault();
+    showStore();
+  });
+  document.querySelectorAll('[data-go]').forEach((link) => {
+    link.addEventListener('click', (event) => {
       event.preventDefault();
-      showLibrary();
+      handlers[link.dataset.go]?.();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     });
-  }
+  });
+}
 
-  if (workshopNav) {
-    workshopNav.addEventListener('click', (event) => {
-      event.preventDefault();
-      showWorkshop();
-    });
+// Los precios anteriores del catálogo vienen escritos como "AR$S 40.000": se muestran como "AR$ 40.000".
+function formatOldPrice(value) {
+  return String(value || '').replace(/^AR\$S\s*/, 'AR$ ');
+}
+
+function getMain() {
+  return document.getElementById('main-content');
+}
+
+function showError(message) {
+  const main = getMain();
+  if (main) {
+    main.innerHTML = `<div class="card">${escapeHtml(message)}</div>`;
   }
 }
 
 export function showStore() {
   setActiveNav('nav-store');
-  const main = document.getElementById('main-content');
+  const main = getMain();
   if (!main) return;
 
   main.innerHTML = `
@@ -79,64 +78,12 @@ export function showStore() {
   showAllGames();
 }
 
-function getAcquiredGamesKey(user) {
-  return `acquiredGames-${user.id}`;
-}
-
-function getAcquiredGamesForUser(user) {
-  if (!user) return [];
-  return JSON.parse(localStorage.getItem(getAcquiredGamesKey(user)) || '[]');
-}
-
-function saveAcquiredGamesForUser(user, acquiredGames) {
-  if (!user) return;
-  localStorage.setItem(getAcquiredGamesKey(user), JSON.stringify(acquiredGames));
-}
-
-function isGameOwnedByUser(user, game) {
-  if (!user) return false;
-  return getAcquiredGamesForUser(user).some((item) => String(item.id) === String(game.id));
-}
-
-function getStoredRatings() {
-  return JSON.parse(localStorage.getItem('mateplay-game-ratings') || '{}');
-}
-
-function saveStoredRatings(ratings) {
-  localStorage.setItem('mateplay-game-ratings', JSON.stringify(ratings));
-}
-
-function getUserRatingForContent(contentId, userId) {
-  const ratings = getStoredRatings()[contentId] || [];
-  const existing = ratings.find((entry) => String(entry.userId) === String(userId));
-  return existing ? Number(existing.rating) : 0;
-}
-
-function getUserRatingForGame(gameId, userId) {
-  return getUserRatingForContent(gameId, userId);
-}
-
-function getContentRatingSummary(contentId, baseAverage = 0, baseCount = 0) {
-  const stored = getStoredRatings()[contentId] || [];
-  const storedTotal = stored.reduce((sum, item) => sum + Number(item.rating), 0);
-  const totalRatings = baseCount + stored.length;
-  const totalScore = baseAverage * baseCount + storedTotal;
-  return {
-    average: totalRatings ? totalScore / totalRatings : 0,
-    totalRatings,
-    users: stored
-  };
-}
-
-function getGameRatingSummary(gameId) {
-  const game = allGames.find((item) => String(item.id) === String(gameId));
-  return getContentRatingSummary(gameId, Number(game?.ratings?.average || 0), Number(game?.ratings?.totalRatings || 0));
-}
-
-function getUserNameById(userId) {
-  const users = getUsers();
-  const user = users.find((item) => String(item.id) === String(userId));
-  return user ? user.username : `Usuario ${userId}`;
+function getLoggedUser() {
+  try {
+    return JSON.parse(localStorage.getItem('usuarioLogueado') || 'null');
+  } catch {
+    return null;
+  }
 }
 
 function resolveMediaSrc(resource) {
@@ -151,273 +98,398 @@ function resolveMediaSrc(resource) {
   return `assets/${value}`;
 }
 
-function submitContentRating(contentId, userId, rating) {
-  const ratings = getStoredRatings();
-  const contentRatings = ratings[contentId] || [];
-  const existing = contentRatings.find((entry) => String(entry.userId) === String(userId));
-  if (existing) {
-    existing.rating = Number(rating);
-    existing.date = new Date().toISOString();
-  } else {
-    contentRatings.push({ userId, rating: Number(rating), date: new Date().toISOString() });
-  }
-  ratings[contentId] = contentRatings;
-  saveStoredRatings(ratings);
+function formatPrice(price) {
+  return Number(price || 0).toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
 
-function renderRatingsListMarkup(contentId) {
-  const loggedUser = getLoggedUser();
-  const canDeleteRatings = hasPermission(loggedUser, 'borrar_resenas');
-  const summary = getContentRatingSummary(contentId);
-  if (summary.users.length === 0) {
-    return '<p class="rating-empty">Sé el primero en valorar esto.</p>';
-  }
-  return summary.users
-    .slice(-5)
-    .reverse()
-    .map((entry) => `
-      <div class="rating-entry">
-        <span>${escapeHtml(getUserNameById(entry.userId))}</span>
-        <span>${renderStars(entry.rating)}</span>
-        ${canDeleteRatings ? `<button class="button button-secondary delete-rating-button" data-content-id="${contentId}" data-user-id="${entry.userId}" data-date="${entry.date}">Borrar</button>` : ''}
-      </div>
-    `)
-    .join('');
+function renderStars(rating) {
+  return starsText(rating);
 }
 
-function setupRatingModerationHandlers(onRefresh) {
-  document.querySelectorAll('.delete-rating-button').forEach((button) => {
-    button.addEventListener('click', () => {
-      const actor = getLoggedUser();
-      if (!hasPermission(actor, 'borrar_resenas')) {
-        alert('No tienes permiso para borrar reseñas.');
-        return;
-      }
-
-      try {
-        deleteRatingEntry(actor, {
-          contentId: button.getAttribute('data-content-id'),
-          userId: button.getAttribute('data-user-id'),
-          date: button.getAttribute('data-date')
-        });
-        onRefresh();
-      } catch (error) {
-        alert(error.message || 'No se pudo borrar la reseña.');
-      }
-    });
-  });
+function redirectToLogin() {
+  window.dispatchEvent(new CustomEvent('openLoginModal'));
 }
 
-function showLibrary() {
+function requireLogin(message) {
+  if (getLoggedUser()) return true;
+  alert(message);
+  redirectToLogin();
+  return false;
+}
+
+async function showLibrary() {
   setActiveNav('nav-library');
-  const main = document.getElementById('main-content');
+  const main = getMain();
   if (!main) return;
 
-  const usuario = getLoggedUser();
-  const acquired = usuario ? getAcquiredGamesForUser(usuario) : [];
+  if (!getLoggedUser()) {
+    main.innerHTML = `
+      <h2 class="section-title">Mi Biblioteca</h2>
+      <div class="card"><p>Debes iniciar sesión para ver tu biblioteca.</p><button class="button" id="btn-open-login">Iniciar sesión</button></div>
+    `;
+    document.getElementById('btn-open-login')?.addEventListener('click', redirectToLogin);
+    return;
+  }
+
+  main.innerHTML = '<h2 class="section-title">Mi Biblioteca</h2><div class="card">Cargando biblioteca...</div>';
+  let games;
+  try {
+    ({ games } = await apiRequest('GET', '/me/library'));
+  } catch (error) {
+    showError(error.message);
+    return;
+  }
 
   main.innerHTML = `
     <h2 class="section-title">Mi Biblioteca</h2>
-    ${!usuario ? '<div class="card"><p>Debes iniciar sesión para ver tu biblioteca.</p><button class="button" id="btn-open-login">Iniciar sesión</button></div>' : ''}
-    <div id="library-list" class="game-grid">
-      ${usuario && acquired.length === 0 ? '<p>No tienes juegos en tu biblioteca.</p>' : ''}
-      ${acquired.map((game) => {
-        const rating = getGameRatingSummary(game.id);
-        return `
-        <div class="game-card">
-          <img src="${resolveMediaSrc(game.image)}" alt="${game.title}">
-          <div class="game-title">${game.title}</div>
-          <div class="game-card-rating">${renderStars(rating.average)} <span class="rating-number">(${rating.totalRatings})</span></div>
-          <button class="button" data-game-id="${game.id}" data-action="view-details">Ver detalles</button>
-          <button class="button button-secondary remove-from-library" data-game-id="${game.id}">Eliminar</button>
-        </div>
-      `;
-      }).join('')}
+    <div id="library-list" class="library-list">
+      ${games.length === 0 ? '<p>No tienes juegos en tu biblioteca.</p>' : ''}
+      ${games.map((game) => `
+        <article class="library-item" data-game-id="${game.id}">
+          <img class="library-cover" src="${escapeHtml(resolveMediaSrc(game.image))}" alt="">
+          <div class="library-info">
+            <div class="library-heading">
+              <h3 class="library-title">${escapeHtml(game.title)}</h3>
+              <div class="game-card-rating">${renderStars(game.ratings.average)} <span class="rating-number">(${game.ratings.totalRatings})</span></div>
+            </div>
+            <section class="library-mods" aria-label="Mods agregados a ${escapeHtml(game.title)}">
+              <h4>Mods agregados <span class="library-mods-count">${game.modsAgregados.length}</span></h4>
+              ${game.modsAgregados.length === 0
+                ? '<p class="library-mods-empty">Todavía no agregaste mods a este juego.</p>'
+                : `<ul>${game.modsAgregados.map((mod) => `
+                  <li class="library-mod">
+                    <img src="${escapeHtml(resolveMediaSrc(mod.image))}" alt="">
+                    <a href="#" class="library-mod-link" data-mod-id="${escapeHtml(mod.id)}">${escapeHtml(mod.title)}</a>
+                    <span class="library-mod-version">v${escapeHtml(mod.version || '-')}</span>
+                    <button class="library-mod-remove" type="button" data-mod-id="${escapeHtml(mod.id)}"
+                      aria-label="Quitar ${escapeHtml(mod.title)} de ${escapeHtml(game.title)}" title="Quitar del juego">✕</button>
+                  </li>`).join('')}</ul>`}
+            </section>
+            <div class="library-actions">
+              <button class="button" data-game-id="${game.id}" data-action="view-details">Ver detalles</button>
+              <button class="button button-secondary" data-game-id="${game.id}" data-action="workshop">Explorar workshop</button>
+              <button class="button button-secondary remove-from-library" data-game-id="${game.id}">Eliminar</button>
+            </div>
+          </div>
+        </article>
+      `).join('')}
     </div>
   `;
 
-  if (!usuario) {
-    const loginBtn = document.getElementById('btn-open-login');
-    if (loginBtn) {
-      loginBtn.addEventListener('click', () => redirectToLogin());
-    }
-    return;
-  }
+  main.querySelectorAll('button[data-action="view-details"]').forEach((button) => {
+    button.addEventListener('click', () => renderGameDetail(button.getAttribute('data-game-id')));
+  });
 
-  document.querySelectorAll('.game-card button[data-action="view-details"]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const gameId = button.getAttribute('data-game-id');
-      const gameItem = allGames.find((item) => String(item.id) === String(gameId));
-      if (gameItem) {
-        renderGameDetail(gameItem);
+  main.querySelectorAll('button[data-action="workshop"]').forEach((button) => {
+    button.addEventListener('click', () => showModsForGame(button.getAttribute('data-game-id'), { from: 'workshop' }));
+  });
+
+  main.querySelectorAll('.library-mod-link').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      showModDetail(link.dataset.modId);
+    });
+  });
+
+  main.querySelectorAll('.library-mod-remove').forEach((button) => {
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        await apiRequest('DELETE', `/me/mods/${encodeURIComponent(button.dataset.modId)}`);
+        showLibrary();
+      } catch (error) {
+        alert(error.message);
+        button.disabled = false;
       }
     });
   });
 
-  document.querySelectorAll('.remove-from-library').forEach((button) => {
-    button.addEventListener('click', () => {
-      const gameId = button.getAttribute('data-game-id');
-      removeGameFromLibrary(gameId);
-    });
+  main.querySelectorAll('.remove-from-library').forEach((button) => {
+    button.addEventListener('click', () => removeGameFromLibrary(button.getAttribute('data-game-id')));
   });
 }
 
-function removeGameFromLibrary(gameId) {
-  const usuario = getLoggedUser();
-  if (!usuario) {
-    alert('Debes iniciar sesión para eliminar juegos de tu biblioteca.');
-    redirectToLogin();
-    return;
+async function removeGameFromLibrary(gameId) {
+  if (!window.confirm('¿Quitar este juego de tu biblioteca? Si vuelves a comprarlo no se te cobrará de nuevo.')) return;
+  try {
+    await apiRequest('DELETE', `/me/library/${encodeURIComponent(gameId)}`);
+    showLibrary();
+  } catch (error) {
+    alert(error.message);
   }
-
-  const acquired = getAcquiredGamesForUser(usuario).filter((item) => String(item.id) !== String(gameId));
-  saveAcquiredGamesForUser(usuario, acquired);
-  alert('Juego eliminado de tu biblioteca.');
-  showLibrary();
 }
 
-function showRatings() {
-  setActiveNav('nav-ratings');
-  const main = document.getElementById('main-content');
-  if (!main) return;
+const MOD_SORTS = {
+  populares: { label: 'Más descargados', compare: (a, b) => b.descargas - a.descargas || b.ratings.average - a.ratings.average },
+  valorados: { label: 'Mejor valorados', compare: (a, b) => b.ratings.average - a.ratings.average || b.ratings.totalRatings - a.ratings.totalRatings },
+  recientes: { label: 'Actualizados recientemente', compare: (a, b) => String(b.updated).localeCompare(String(a.updated)) },
+  nombre: { label: 'Nombre (A-Z)', compare: (a, b) => a.title.localeCompare(b.title, 'es') }
+};
 
-  main.innerHTML = `
-    <h2 class="section-title">Calificaciones</h2>
-    <p>Próximamente.</p>
-  `;
+function formatModDate(isoDate) {
+  if (!isoDate) return '';
+  return new Date(`${isoDate}T00:00:00`).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function formatCount(value) {
+  return Number(value || 0).toLocaleString('es-AR');
+}
+
+function renderModCards(mods) {
+  if (mods.length === 0) {
+    return '<p>Ningún mod coincide con la búsqueda.</p>';
+  }
+  return mods.map((mod) => `
+    <a href="#" class="mod-card${mod.agregado ? ' is-added' : ''}" data-mod-id="${escapeHtml(mod.id)}">
+      <span class="mod-card-media">
+        <img src="${escapeHtml(resolveMediaSrc(mod.image))}" alt="" loading="lazy">
+        ${mod.agregado ? '<span class="mod-added-badge">✓ Agregado</span>' : ''}
+      </span>
+      <span class="mod-card-body">
+        <span class="mod-card-title">${escapeHtml(mod.title)}</span>
+        <span class="mod-card-author">por ${escapeHtml(mod.author || 'anónimo')}</span>
+        <span class="mod-card-rating"><span aria-hidden="true">${renderStars(mod.ratings.average)}</span>
+          <span class="rating-number">(${mod.ratings.totalRatings})</span></span>
+        <span class="mod-card-stats">
+          <span title="Descargas">⬇ ${formatCount(mod.descargas)}</span>
+          <span title="Jugadores que lo agregaron">👥 ${formatCount(mod.suscriptores)}</span>
+          <span>${escapeHtml(mod.size || '')}</span>
+        </span>
+      </span>
+    </a>
+  `).join('');
 }
 
 async function showWorkshop() {
   setActiveNav('nav-workshop');
-  const main = document.getElementById('main-content');
+  const main = getMain();
   if (!main) return;
 
-  const usuario = getLoggedUser();
-  const acquired = usuario ? getAcquiredGamesForUser(usuario) : [];
+  if (!getLoggedUser()) {
+    main.innerHTML = `
+      <h2 class="section-title">Workshop</h2>
+      <div class="card"><p>Inicia sesión para ver los mods de los juegos de tu biblioteca. También puedes explorar los mods de cualquier juego desde su página en la tienda.</p><button class="button" id="btn-open-login-workshop">Iniciar sesión</button></div>
+    `;
+    document.getElementById('btn-open-login-workshop')?.addEventListener('click', redirectToLogin);
+    return;
+  }
+
+  let games;
+  try {
+    ({ games } = await apiRequest('GET', '/me/library'));
+  } catch (error) {
+    showError(error.message);
+    return;
+  }
 
   main.innerHTML = `
     <h2 class="section-title">Workshop</h2>
-    ${!usuario ? '<div class="card"><p>Debes iniciar sesión para acceder a tus juegos y mods.</p><button class="button" id="btn-open-login-workshop">Iniciar sesión</button></div>' : ''}
+    <p class="section-intro">Mods creados por la comunidad para los juegos de tu biblioteca.</p>
     <div class="game-grid" id="workshop-game-list">
-      ${usuario && acquired.length === 0 ? '<p>No tienes juegos para mods.</p>' : acquired.map((game) => `
-        <div class="game-card workshop-game-card" data-game-id="${game.id}">
-          <img src="${resolveMediaSrc(game.image)}" alt="${game.title}">
-          <div class="game-title">${game.title}</div>
+      ${games.length === 0 ? '<p>Todavía no tienes juegos. Compra uno en la tienda para acceder a sus mods.</p>' : games.map((game) => `
+        <div class="game-card workshop-game-card" data-game-id="${game.id}" role="link" tabindex="0" aria-label="Mods de ${escapeHtml(game.title)}">
+          <img src="${escapeHtml(resolveMediaSrc(game.image))}" alt="">
+          <div class="game-title">${escapeHtml(game.title)}</div>
+          <div class="game-card-rating"><span class="workshop-card-cta">Ver mods →</span></div>
         </div>
       `).join('')}
     </div>
   `;
 
-  if (!usuario) {
-    const loginBtn = document.getElementById('btn-open-login-workshop');
-    if (loginBtn) {
-      loginBtn.addEventListener('click', () => redirectToLogin());
-    }
-    return;
-  }
-
-  document.querySelectorAll('.workshop-game-card').forEach((card) => {
-    card.addEventListener('click', async () => {
-      const gameId = card.getAttribute('data-game-id');
-      await showModsForGame(gameId);
+  main.querySelectorAll('.workshop-game-card').forEach((card) => {
+    const open = () => showModsForGame(card.dataset.gameId, { from: 'workshop' });
+    card.addEventListener('click', open);
+    card.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        open();
+      }
     });
   });
 }
 
-async function showModsForGame(gameId) {
-  const res = await fetch('assets/mods.json');
-  const modsData = await res.json();
-  const mods = modsData[gameId] || [];
-  const usuario = getLoggedUser();
-  const acquired = usuario ? getAcquiredGamesForUser(usuario) : [];
-  const game = acquired.find((item) => item.id == gameId);
-
-  const main = document.getElementById('main-content');
+// `from` recuerda de dónde se llegó, para que "volver" lleve al mismo lugar.
+async function showModsForGame(gameId, { from = 'workshop' } = {}) {
+  setActiveNav('nav-workshop');
+  const main = getMain();
   if (!main) return;
 
+  let data;
+  try {
+    data = await apiRequest('GET', `/games/${encodeURIComponent(gameId)}/mods`);
+  } catch (error) {
+    showError(error.message);
+    return;
+  }
+  const { juego, loTengo, mods } = data;
+
   main.innerHTML = `
-    <h2 class="section-title">Workshop: ${game ? game.title : ''}</h2>
-    <a href="#" class="back-to-workshop" style="color:var(--primary);margin-bottom:1rem;display:inline-block;">&larr; Volver a mis juegos</a>
-    <div class="workshop-mod-list">
-      ${mods.length === 0 ? '<p>No hay mods disponibles para este juego.</p>' : mods.map((mod) => {
-        const summary = getContentRatingSummary(mod.id);
-        return `
-        <div class="workshop-mod-item">
-          <img src="assets/${mod.image || 'mod-placeholder.jpg'}" class="workshop-mod-thumb" alt="${mod.title}">
-          <div class="workshop-mod-info">
-            <div class="workshop-mod-title">${mod.title}</div>
-            <div class="workshop-mod-desc">${mod.description}</div>
-            <div class="workshop-mod-tags">${mod.tags ? mod.tags.join(', ') : ''}</div>
-            <div class="workshop-mod-size">${mod.size}</div>
-            <div class="mod-rating-summary">${renderStars(summary.average)} <span class="rating-number">(${summary.totalRatings})</span></div>
-            <form class="workshop-mod-form" data-mod-id="${mod.id}">
-              <label>Valora este mod</label>
-              <div class="mod-rating-row">
-                <select class="mod-rating-value">
-                  ${[1,2,3,4,5].map((n) => `
-                    <option value="${n}" ${getUserRatingForContent(mod.id, usuario?.id) === n ? 'selected' : ''}>${n} estrella${n === 1 ? '' : 's'}</option>
-                  `).join('')}
-                </select>
-                <button class="button button-secondary" type="submit">Valorar</button>
-              </div>
-            </form>
-          </div>
-          <button class="workshop-mod-download">Descargar</button>
-        </div>
-      `;
-      }).join('')}
+    <a href="#" class="back-link" id="mods-back">&larr; ${from === 'game' ? `Volver a ${escapeHtml(juego.title)}` : 'Volver al workshop'}</a>
+    <section class="workshop-hero">
+      <img src="${escapeHtml(resolveMediaSrc(juego.image))}" alt="">
+      <div>
+        <p class="workshop-hero-kicker">Workshop</p>
+        <h2>${escapeHtml(juego.title)}</h2>
+        <p class="workshop-hero-count">${mods.length} mod${mods.length === 1 ? '' : 's'} de la comunidad</p>
+        ${loTengo ? '' : '<p class="workshop-hero-note">Compra el juego para descargar y reseñar sus mods. <a href="#" id="mods-go-game">Ver en la tienda</a></p>'}
+      </div>
+    </section>
+    <div class="workshop-toolbar">
+      <div>
+        <label for="mod-search">Buscar mods</label>
+        <input type="search" id="mod-search" placeholder="Nombre, etiqueta o autor">
+      </div>
+      <div>
+        <label for="mod-sort">Ordenar por</label>
+        <select id="mod-sort">
+          ${Object.entries(MOD_SORTS).map(([value, sort]) => `<option value="${value}">${sort.label}</option>`).join('')}
+        </select>
+      </div>
     </div>
+    <div class="mod-grid" id="mod-grid"></div>
   `;
 
-  document.querySelector('.back-to-workshop').onclick = (event) => {
-    event.preventDefault();
-    showWorkshop();
+  const grid = main.querySelector('#mod-grid');
+  const search = main.querySelector('#mod-search');
+  const sort = main.querySelector('#mod-sort');
+  const draw = () => {
+    const query = search.value.trim().toLowerCase();
+    const visible = mods
+      .filter((mod) => !query || [mod.title, mod.author, ...(mod.tags || [])].join(' ').toLowerCase().includes(query))
+      .sort(MOD_SORTS[sort.value].compare);
+    grid.innerHTML = renderModCards(visible);
   };
+  search.addEventListener('input', draw);
+  sort.addEventListener('change', draw);
+  grid.addEventListener('click', (event) => {
+    const card = event.target.closest('.mod-card');
+    if (!card) return;
+    event.preventDefault();
+    showModDetail(card.dataset.modId, { from });
+  });
+  draw();
 
-  document.querySelectorAll('.workshop-mod-download').forEach((button) => {
-    button.onclick = () => {
-      const card = button.closest('.workshop-mod-item');
-      const title = card?.querySelector('.workshop-mod-title')?.textContent || 'Mod sin nombre';
-      const modId = card?.querySelector('.workshop-mod-form')?.getAttribute('data-mod-id') || title;
-      trackModDownload({ id: modId, title });
-      alert('Descarga simulada del mod.');
-    };
+  main.querySelector('#mods-back').addEventListener('click', (event) => {
+    event.preventDefault();
+    if (from === 'game') renderGameDetail(juego.id);
+    else showWorkshop();
+  });
+  main.querySelector('#mods-go-game')?.addEventListener('click', (event) => {
+    event.preventDefault();
+    renderGameDetail(juego.id);
+  });
+}
+
+async function showModDetail(modId, { from = 'workshop' } = {}) {
+  setActiveNav('nav-workshop');
+  const main = getMain();
+  if (!main) return;
+
+  let data;
+  try {
+    data = await apiRequest('GET', `/mods/${encodeURIComponent(modId)}`);
+  } catch (error) {
+    showError(error.message);
+    return;
+  }
+  const { mod, juego, resenas, loTengo } = data;
+  const canDelete = hasPermission(getLoggedUser(), 'borrar_resenas');
+
+  main.innerHTML = `
+    <section class="game-detail-section mod-detail">
+      <a href="#" class="back-link" id="mod-back">&larr; Mods de ${escapeHtml(juego.title)}</a>
+      <p class="mod-detail-kicker">Mod para <a href="#" id="mod-game-link">${escapeHtml(juego.title)}</a></p>
+      <h1 class="mod-detail-title">${escapeHtml(mod.title)}</h1>
+      <div class="game-detail-body">
+        <div class="game-detail-media">
+          <img class="main-screenshot" src="${escapeHtml(resolveMediaSrc(mod.image))}" alt="Imagen del mod ${escapeHtml(mod.title)}">
+        </div>
+        <div class="game-detail-info">
+          ${renderReviewSummary(resenas.resumen)}
+          <p class="game-detail-desc">${escapeHtml(mod.description || '')}</p>
+          <ul class="tag-list" aria-label="Etiquetas">${(mod.tags || []).map((tag) => `<li>${escapeHtml(tag)}</li>`).join('')}</ul>
+          <dl class="mod-meta">
+            <dt>Autor</dt><dd>${escapeHtml(mod.author || 'anónimo')}</dd>
+            <dt>Versión</dt><dd>${escapeHtml(mod.version || '-')}</dd>
+            <dt>Actualizado</dt><dd>${escapeHtml(formatModDate(mod.updated))}</dd>
+            <dt>Tamaño</dt><dd>${escapeHtml(mod.size || '-')}</dd>
+            <dt>Descargas</dt><dd id="mod-downloads">${formatCount(mod.descargas)}</dd>
+            <dt>Agregado por</dt><dd id="mod-subscribers">${formatCount(mod.suscriptores)} jugador${mod.suscriptores === 1 ? '' : 'es'}</dd>
+          </dl>
+          ${loTengo
+            ? `<button class="button buy-btn${mod.agregado ? ' is-added' : ''}" id="mod-toggle-button" type="button" aria-pressed="${mod.agregado}">
+                ${mod.agregado ? '✓ Agregado al juego' : '+ Agregar al juego'}</button>`
+            : `<p class="rating-notice">${getLoggedUser() ? 'Necesitas' : 'Inicia sesión y compra'} ${escapeHtml(juego.title)} para descargar y reseñar este mod.</p>
+               <button class="button button-secondary" id="mod-buy-game" type="button">Ver ${escapeHtml(juego.title)} en la tienda</button>`}
+          <p class="mod-download-status" id="mod-download-status" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+      <div class="reviews-section">
+        <h2 class="reviews-title">Reseñas</h2>
+        <div class="reviews-layout">
+          ${loTengo ? renderReviewForm({ id: 'mod-review-form', puntaje: resenas.miPuntaje, comentario: resenas.miComentario }) : ''}
+          <div class="reviews-list-wrap">
+            ${renderReviewList(resenas.recientes, { type: 'mod', contentId: mod.id, canDelete })}
+          </div>
+        </div>
+      </div>
+    </section>
+  `;
+
+  main.querySelector('#mod-back').addEventListener('click', (event) => {
+    event.preventDefault();
+    showModsForGame(juego.id, { from });
+  });
+  const goGame = (event) => {
+    event.preventDefault();
+    renderGameDetail(juego.id);
+  };
+  main.querySelector('#mod-game-link').addEventListener('click', goGame);
+  main.querySelector('#mod-buy-game')?.addEventListener('click', goGame);
+
+  main.querySelector('#mod-toggle-button')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    const status = main.querySelector('#mod-download-status');
+    const adding = button.getAttribute('aria-pressed') !== 'true';
+    button.disabled = true;
+    try {
+      const result = await apiRequest(adding ? 'PUT' : 'DELETE', `/me/mods/${encodeURIComponent(mod.id)}`);
+      if (result.descargas !== undefined) main.querySelector('#mod-downloads').textContent = formatCount(result.descargas);
+      main.querySelector('#mod-subscribers').textContent = `${formatCount(result.suscriptores)} jugador${result.suscriptores === 1 ? '' : 'es'}`;
+      button.setAttribute('aria-pressed', String(adding));
+      button.classList.toggle('is-added', adding);
+      button.textContent = adding ? '✓ Agregado al juego' : '+ Agregar al juego';
+      status.textContent = adding
+        ? `Listo: el mod quedó agregado a ${juego.title} en tu biblioteca.`
+        : `Quitaste el mod de ${juego.title}.`;
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
   });
 
-  document.querySelectorAll('.workshop-mod-form').forEach((form) => {
-    form.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const usuario = getLoggedUser();
-      if (!usuario) {
-        alert('Debes iniciar sesión para valorar mods.');
-        redirectToLogin();
-        return;
-      }
-      const modId = form.getAttribute('data-mod-id');
-      const ratingValue = Number(form.querySelector('.mod-rating-value').value);
-      submitContentRating(modId, usuario.id, ratingValue);
-      showModsForGame(gameId);
-    });
-  });
+  bindReviews(main, { type: 'mod', contentId: mod.id, onChange: () => showModDetail(mod.id, { from }) });
 }
 
 function renderGameGrid(games) {
-  const main = document.getElementById('main-content');
+  const main = getMain();
   if (!main) return;
 
   main.innerHTML = `
     <section class="game-grid-section">
       <h2 class="section-title">Tienda</h2>
       <div class="game-grid">
+        ${games.length === 0 ? '<p>No hay juegos que coincidan.</p>' : ''}
         ${games.map((game) => `
           <div class="game-card" data-game-id="${game.id}">
-            <img src="${resolveMediaSrc(game.image)}" alt="${game.title}">
+            <img src="${escapeHtml(resolveMediaSrc(game.image))}" alt="${escapeHtml(game.title)}">
             <div class="game-info">
-              <span class="discount">${game.discount || ''}</span>
-              <span class="old-price">${game.oldPrice || ''}</span>
-              <span class="new-price">AR$S ${game.price}</span>
+              <span class="discount">${escapeHtml(game.discount || '')}</span>
+              <span class="old-price">${escapeHtml(formatOldPrice(game.oldPrice))}</span>
+              <span class="new-price">AR$ ${escapeHtml(formatPrice(game.price))}</span>
             </div>
-            <div class="game-title">${game.title}</div>
+            <div class="game-title">${escapeHtml(game.title)}</div>
             <button class="button view-details" type="button" data-game-id="${game.id}">Ver detalles</button>
           </div>
         `).join('')}
@@ -425,38 +497,24 @@ function renderGameGrid(games) {
     </section>
   `;
 
-  document.querySelectorAll('.game-card').forEach((card) => {
-    card.addEventListener('click', () => {
-      const gameId = card.getAttribute('data-game-id');
-      const game = allGames.find((item) => item.id == gameId);
-      if (game) {
-        renderGameDetail(game);
-      }
-    });
+  main.querySelectorAll('.game-card').forEach((card) => {
+    card.addEventListener('click', () => renderGameDetail(card.getAttribute('data-game-id')));
   });
 
-  document.querySelectorAll('.view-details').forEach((button) => {
+  main.querySelectorAll('.view-details').forEach((button) => {
     button.addEventListener('click', (event) => {
       event.stopPropagation();
-      const gameId = button.getAttribute('data-game-id');
-      const game = allGames.find((item) => item.id == gameId);
-      if (game) {
-        renderGameDetail(game);
-      }
+      renderGameDetail(button.getAttribute('data-game-id'));
     });
   });
 }
 
 async function showAllGames() {
   try {
-    allGames = await getStoreGames();
+    ({ games: allGames } = await apiRequest('GET', '/games'));
     renderGameGrid(allGames);
-  } catch (error) {
-    console.error('No se pudieron cargar los juegos', error);
-    const main = document.getElementById('main-content');
-    if (main) {
-      main.innerHTML = '<div class="card">No se pudieron cargar los juegos.</div>';
-    }
+  } catch {
+    showError('No se pudieron cargar los juegos. Verifica que el servidor esté iniciado.');
   }
 }
 
@@ -476,140 +534,89 @@ function setupSearch() {
   });
 }
 
-function renderGameDetail(game) {
-  const usuario = getLoggedUser();
-  const main = document.getElementById('main-content');
+async function renderGameDetail(gameId) {
+  const main = getMain();
   if (!main) return;
 
-  const userRatingValue = usuario ? getUserRatingForGame(game.id, usuario.id) : 0;
+  let detail;
+  try {
+    detail = await apiRequest('GET', `/games/${encodeURIComponent(gameId)}`);
+  } catch (error) {
+    showError(error.message);
+    return;
+  }
+
+  const { game, resenas, loTengo, cantidadMods } = detail;
+  const screenshots = game.screenshots.length > 0 ? game.screenshots : [game.image];
 
   main.innerHTML = `
     <section class="game-detail-section">
       <div class="game-detail-header">
         <div>
           <a href="#" class="back-to-store">&larr; Volver a la tienda</a>
-          <h1>${game.title}</h1>
+          <h1>${escapeHtml(game.title)}</h1>
         </div>
         <div class="game-detail-cover">
-          <img src="${resolveMediaSrc(game.image)}" alt="${game.title}">
+          <img src="${escapeHtml(resolveMediaSrc(game.image))}" alt="${escapeHtml(game.title)}">
         </div>
       </div>
       <div class="game-detail-body">
         <div class="game-detail-media">
-          <img class="main-screenshot" src="${resolveMediaSrc((game.screenshots && game.screenshots[0]) || game.image)}" alt="Screenshot">
+          <img class="main-screenshot" src="${escapeHtml(resolveMediaSrc(screenshots[0]))}" alt="Captura de ${escapeHtml(game.title)}">
           <div class="screenshot-thumbs">
-            ${(game.screenshots || [game.image]).map((img, index) => `
-              <img src="${resolveMediaSrc(img)}" class="screenshot-thumb" data-idx="${index}" alt="Screenshot ${index + 1}">
+            ${screenshots.map((img, index) => `
+              <img src="${escapeHtml(resolveMediaSrc(img))}" class="screenshot-thumb" data-idx="${index}" alt="Captura ${index + 1}">
             `).join('')}
           </div>
         </div>
         <div class="game-detail-info">
-          <div class="game-detail-desc">${game.description}</div>
+          <div class="game-detail-desc">${escapeHtml(game.description || '')}</div>
           <div class="game-detail-prices">
-            <span class="discount">${game.discount || ''}</span>
-            <span class="old-price">${game.oldPrice || ''}</span>
-            <span class="new-price">AR$S ${game.price}</span>
+            <span class="discount">${escapeHtml(game.discount || '')}</span>
+            <span class="old-price">${escapeHtml(formatOldPrice(game.oldPrice))}</span>
+            <span class="new-price">AR$ ${escapeHtml(formatPrice(game.price))}</span>
           </div>
-          <div class="game-detail-rating">
-            <span>Valoración:</span>
-            ${renderStars(getGameRatingSummary(game.id).average)}
-            <span class="rating-number">(${getGameRatingSummary(game.id).totalRatings} reseñas)</span>
+          ${renderReviewSummary(resenas.resumen)}
+          ${loTengo
+            ? '<p class="rating-notice owned-notice">✔ Ya tienes este juego en tu biblioteca.</p>'
+            : '<button class="button buy-btn" id="buy-game-button">Comprar</button>'}
+          ${cantidadMods ? `<button class="button button-secondary" id="game-workshop-button" type="button">Mods del workshop (${cantidadMods})</button>` : ''}
+        </div>
+      </div>
+      <div class="reviews-section">
+        <h2 class="reviews-title">Reseñas</h2>
+        <div class="reviews-layout">
+          ${loTengo
+            ? renderReviewForm({ id: 'game-review-form', puntaje: resenas.miPuntaje, comentario: resenas.miComentario })
+            : '<p class="rating-notice">Compra este juego para dejar tu reseña.</p>'}
+          <div class="reviews-list-wrap">
+            ${renderReviewList(resenas.recientes, { type: 'juego', contentId: String(game.id), canDelete: hasPermission(getLoggedUser(), 'borrar_resenas') })}
           </div>
-          ${usuario && isGameOwnedByUser(usuario, game) ? `
-          <div class="rating-form-card">
-            <h3>Tu valoración</h3>
-            <form id="rating-form">
-              <label for="rating-value">Puntaje</label>
-              <select id="rating-value">
-                ${[1,2,3,4,5].map((n) => `
-                  <option value="${n}" ${userRatingValue === n ? 'selected' : ''}>${n} estrella${n === 1 ? '' : 's'}</option>
-                `).join('')}
-              </select>
-              <button class="button" type="submit">Enviar valoración</button>
-            </form>
-          </div>
-          ` : `<p class="rating-notice">Compra este juego para dejar tu valoración.</p>`}
-          <div class="rating-list-section">
-            <h3>Valoraciones recientes</h3>
-            <div id="ratings-list" class="ratings-list">
-              ${renderRatingsListMarkup(game.id)}
-            </div>
-          </div>
-          <button class="button buy-btn" id="buy-game-button">Comprar</button>
         </div>
       </div>
     </section>
   `;
 
-  document.querySelector('.back-to-store').addEventListener('click', (event) => {
+  main.querySelector('.back-to-store').addEventListener('click', (event) => {
     event.preventDefault();
     renderGameGrid(allGames);
   });
 
-  document.querySelectorAll('.screenshot-thumb').forEach((thumb) => {
+  main.querySelectorAll('.screenshot-thumb').forEach((thumb) => {
     thumb.addEventListener('click', () => {
-      const idx = thumb.getAttribute('data-idx');
-      const mainScreenshot = document.querySelector('.main-screenshot');
-      if (mainScreenshot && game.screenshots && game.screenshots[idx]) {
-        mainScreenshot.src = resolveMediaSrc(game.screenshots[idx]);
+      const mainScreenshot = main.querySelector('.main-screenshot');
+      const source = screenshots[Number(thumb.getAttribute('data-idx'))];
+      if (mainScreenshot && source) {
+        mainScreenshot.src = resolveMediaSrc(source);
       }
     });
   });
 
-  const buyButton = document.querySelector('.buy-btn');
-  if (buyButton) {
-    buyButton.onclick = () => requireLoginToBuy(game);
-  }
+  document.getElementById('buy-game-button')?.addEventListener('click', () => buyGame(game));
 
-  const ratingForm = document.getElementById('rating-form');
-  if (ratingForm) {
-    ratingForm.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const usuario = getLoggedUser();
-      if (!usuario) {
-        alert('Debes iniciar sesión para valorar el juego.');
-        redirectToLogin();
-        return;
-      }
-      const value = Number(document.getElementById('rating-value').value);
-      submitContentRating(game.id, usuario.id, value);
-      renderGameDetail(game);
-    });
-  }
+  document.getElementById('game-workshop-button')?.addEventListener('click', () => showModsForGame(game.id, { from: 'game' }));
 
-  setupRatingModerationHandlers(() => renderGameDetail(game));
-}
-
-function renderStars(rating) {
-  const full = Math.floor(rating);
-  const half = rating % 1 >= 0.5 ? 1 : 0;
-  const empty = 5 - full - half;
-  return `${'★'.repeat(full)}${half ? '½' : ''}${'☆'.repeat(empty)}`.replace(/\s+/g, '');
-}
-
-function escapeHtml(value) {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
-
-function getUsers() {
-  return JSON.parse(localStorage.getItem('mateplay-demo-users') || '[]');
-}
-
-function saveUsers(users) {
-  localStorage.setItem('mateplay-demo-users', JSON.stringify(users));
-}
-
-function getLoggedUser() {
-  return JSON.parse(localStorage.getItem('usuarioLogueado') || 'null');
-}
-
-function saveLoggedUser(user) {
-  localStorage.setItem('usuarioLogueado', JSON.stringify(user));
+  bindReviews(main, { type: 'juego', contentId: String(game.id), onChange: () => renderGameDetail(game.id) });
 }
 
 function getBalance() {
@@ -623,55 +630,54 @@ export function updateBalanceUI() {
   balanceSpan.textContent = `$${getBalance().toFixed(2)} ARS`;
 }
 
-function redirectToLogin() {
-  window.dispatchEvent(new CustomEvent('openLoginModal'));
-}
-
 function setupAddBalance() {
   const button = document.getElementById('btn-add-saldo');
   if (!button) return;
 
-  button.onclick = () => {
+  button.addEventListener('click', async () => {
     const input = document.getElementById('balance-amount');
     if (!input) return;
 
-    const amount = parseFloat(input.value);
-    if (isNaN(amount) || amount <= 0) {
+    const amount = Number.parseFloat(input.value);
+    if (Number.isNaN(amount) || amount <= 0) {
       alert('Ingresa un monto válido para agregar.');
       return;
     }
+    if (!requireLogin('Debes iniciar sesión para agregar saldo.')) return;
 
-    const usuario = getLoggedUser();
-    if (!usuario) {
-      alert('Debes iniciar sesión para agregar saldo.');
-      redirectToLogin();
-      return;
+    button.disabled = true;
+    try {
+      const { saldo } = await apiRequest('POST', '/me/wallet/deposit', { monto: Math.round(amount * 100) / 100 });
+      updateSessionBalance(saldo);
+      input.value = '';
+      alert('Saldo agregado correctamente.');
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      button.disabled = false;
     }
-
-    usuario.saldo = Number((Number(usuario.saldo || 0) + amount).toFixed(2));
-    saveLoggedUser(usuario);
-
-    const users = getUsers();
-    const index = users.findIndex((item) => item.id === usuario.id || item.email === usuario.email);
-    if (index !== -1) {
-      users[index] = usuario;
-      saveUsers(users);
-    }
-
-    input.value = '';
-    updateBalanceUI();
-    alert('Saldo agregado correctamente.');
-  };
+  });
 }
 
-function requireLoginToBuy(game) {
-  const usuario = getLoggedUser();
-  if (!usuario) {
-    alert('Debes iniciar sesión para comprar en MatePlay');
-    redirectToLogin();
-    return;
+async function buyGame(game) {
+  if (!requireLogin('Debes iniciar sesión para comprar en MatePlay')) return;
+
+  const button = document.getElementById('buy-game-button');
+  if (button) button.disabled = true;
+  try {
+    const result = await apiRequest('POST', '/purchases', { gameId: game.id });
+    updateSessionBalance(result.saldo);
+    if (result.restaurado) {
+      alert('Ya habías comprado este juego: volvió a tu biblioteca sin costo.');
+    } else {
+      generateReceipt({ ...result.comprobante, issueDate: new Date(result.comprobante.issueDate) });
+      alert('¡Compra exitosa!');
+    }
+    renderGameDetail(game.id);
+  } catch (error) {
+    alert(error.message);
+    if (button) button.disabled = false;
   }
-  buyGame(game);
 }
 
 function closeRecoveryModal() {
@@ -681,128 +687,15 @@ function closeRecoveryModal() {
   }
 }
 
-function recoverPassword() {
-  const emailInput = document.getElementById('recovery-email');
-  if (!emailInput) return;
-
-  const email = String(emailInput.value || '').trim().toLowerCase();
-  if (!email) {
-    alert('Ingresa tu correo para recuperar la contraseña.');
-    return;
-  }
-
-  const users = getUsers();
-  const usuario = users.find((item) => String(item.email || '').toLowerCase() === email);
-  if (!usuario) {
-    alert('No existe ese correo en MatePlay.');
-    return;
-  }
-
-  const nuevaClave = prompt('Ingresa tu nueva contraseña:');
-  if (!nuevaClave) {
-    alert('No se actualizó la contraseña.');
-    return;
-  }
-
-  usuario.password = String(nuevaClave);
-  saveUsers(users);
-
-  const logged = getLoggedUser();
-  if (logged && String(logged.email || '').toLowerCase() === String(usuario.email || '').toLowerCase()) {
-    saveLoggedUser(usuario);
-  }
-
-  alert('Contraseña actualizada. Ahora puedes iniciar sesión con la nueva clave.');
-  emailInput.value = '';
-  closeRecoveryModal();
-}
-
-function buyGame(game) {
-  const usuario = getLoggedUser();
-  if (!usuario) {
-    alert('Debes iniciar sesión para comprar en MatePlay');
-    redirectToLogin();
-    return;
-  }
-
-  const price = Number(game.price);
-  if (usuario.saldo < price) {
-    alert('Saldo insuficiente');
-    return;
-  }
-
-  usuario.saldo = Number((usuario.saldo - price).toFixed(2));
-  saveLoggedUser(usuario);
-
-  const users = getUsers();
-  const index = users.findIndex((item) => item.id === usuario.id || item.email === usuario.email);
-  if (index !== -1) {
-    users[index] = usuario;
-    saveUsers(users);
-  }
-
-  updateBalanceUI();
-
-  const acquired = getAcquiredGamesForUser(usuario);
-  if (isGameOwnedByUser(usuario, game)) {
-    alert('Ya tienes este juego en tu biblioteca.');
-    return;
-  }
-
-  acquired.push(game);
-  saveAcquiredGamesForUser(usuario, acquired);
-
-  trackSale({
-    userId: usuario.id,
-    gameId: game.id,
-    title: game.title,
-    amount: price
-  });
-
-  const receiptData = {
-    receiptId: `CMP-${Date.now()}`,
-    referenceNumber: `REF-${Math.floor(Math.random() * 900000 + 100000)}`,
-    issueDate: new Date(),
-    gameTitle: game.title,
-    gameId: game.id,
-    gameDescription: game.description || '',
-    price: price,
-    paymentMethod: 'Saldo MatePlay',
-  };
-
-  generateReceipt(receiptData);
-  alert('¡Compra exitosa!');
-  renderGameDetail(game);
-}
-
 document.addEventListener('DOMContentLoaded', () => {
-  console.log('Steam-like web app initialized.');
-
-  bootstrapAcl();
-
-  initStore();
-  initLibrary();
-  initRatings();
-  initWorkshop();
-
   setupNavHandlers();
   updateBalanceUI();
   setupAddBalance();
   setupSearch();
   initAdminPanel({
-    onStoreUpdated: async () => {
-      allGames = await getStoreGames();
-      showStore();
-    }
+    onStoreUpdated: () => showStore()
   });
   showStore();
 
-  const recoveryOpen = document.getElementById('btn-recover-password');
-  const recoveryClose = document.getElementById('btn-close-recovery');
-  if (recoveryOpen) {
-    recoveryOpen.addEventListener('click', recoverPassword);
-  }
-  if (recoveryClose) {
-    recoveryClose.addEventListener('click', closeRecoveryModal);
-  }
+  document.getElementById('btn-close-recovery')?.addEventListener('click', closeRecoveryModal);
 });

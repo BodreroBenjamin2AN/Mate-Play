@@ -3,17 +3,29 @@
     {
       "id": "mod1",
       "title": "Realistic SWAT Gear",
-      "description": "Mejora el equipamiento de los SWAT.",
+      "description": "Mejora el equipamiento de los SWAT: chalecos, cascos y cargadores con modelos y pesos realistas.",
       "size": "12.5 MB",
-      "tags": ["Equipamiento", "Realismo"],
+      "tags": [
+        "Equipamiento",
+        "Realismo"
+      ],
+      "author": "tactico_ar",
+      "version": "2.1",
+      "updated": "2026-10-14",
       "image": "mods1.jpeg"
     },
     {
       "id": "mod2",
       "title": "Night Ops",
-      "description": "Misiones nocturnas con nuevas mecánicas.",
+      "description": "Misiones nocturnas con nuevas mecánicas de visión nocturna, linternas y sigilo.",
       "size": "8.2 MB",
-      "tags": ["Misiones", "Nocturno"],
+      "tags": [
+        "Misiones",
+        "Nocturno"
+      ],
+      "author": "lucho_ops",
+      "version": "1.4",
+      "updated": "2026-09-02",
       "image": "night.jpg"
     }
   ],
@@ -21,10 +33,417 @@
     {
       "id": "mod3",
       "title": "Monster Skins",
-      "description": "Nuevas apariencias para monstruos.",
+      "description": "Nuevas apariencias para monstruos: variantes de color, cicatrices y versiones albinas.",
       "size": "3.1 MB",
-      "tags": ["Skins"],
+      "tags": [
+        "Skins"
+      ],
+      "author": "cazadora_mh",
+      "version": "1.2",
+      "updated": "2026-08-21",
       "image": "mods3.jpg"
+    },
+    {
+      "id": "mod4",
+      "title": "Armas Legendarias Rebalanceadas",
+      "description": "Ajusta el daño y la afinidad de las armas legendarias para que todas sigan siendo útiles en el juego avanzado.",
+      "size": "1.8 MB",
+      "tags": [
+        "Balance",
+        "Armas"
+      ],
+      "author": "herrero_wyvern",
+      "version": "3.0",
+      "updated": "2026-11-03",
+      "image": "mods/mod4.jpg"
+    }
+  ],
+  "3": [
+    {
+      "id": "mod5",
+      "title": "Texturas HD de Gielinor",
+      "description": "Reemplaza las texturas de ciudades y terrenos por versiones en alta resolución sin cambiar el estilo original.",
+      "size": "540 MB",
+      "tags": [
+        "Gráficos",
+        "Texturas"
+      ],
+      "author": "gielinor_hd",
+      "version": "1.7",
+      "updated": "2026-07-19",
+      "image": "mods/mod5.jpg"
+    },
+    {
+      "id": "mod6",
+      "title": "Interfaz Compacta",
+      "description": "Reorganiza la interfaz para pantallas chicas: inventario, mapa y chat en un solo panel.",
+      "size": "2.4 MB",
+      "tags": [
+        "Interfaz",
+        "Calidad de vida"
+      ],
+      "author": "pixel_mate",
+      "version": "2.3",
+      "updated": "2026-10-28",
+      "image": "mods/mod6.jpg"
+    }
+  ],
+  "4": [
+    {
+      "id": "mod7",
+      "title": "Cabina HUD Personalizada",
+      "description": "Colores y disposición configurables para el HUD de la cabina, con paletas pensadas para leer de noche.",
+      "size": "6.7 MB",
+      "tags": [
+        "Interfaz",
+        "Naves"
+      ],
+      "author": "cmdr_ushuaia",
+      "version": "4.1",
+      "updated": "2026-09-30",
+      "image": "mods/mod7.jpg"
+    },
+    {
+      "id": "mod8",
+      "title": "Rutas Comerciales Ampliadas",
+      "description": "Suma rutas comerciales entre sistemas lejanos con nuevas mercaderías y precios dinámicos.",
+      "size": "14.2 MB",
+      "tags": [
+        "Economía",
+        "Exploración"
+      ],
+      "author": "cmdr_patagonia",
+      "version": "1.9",
+      "updated": "2026-08-11",
+      "image": "mods/mod8.jpg"
+    }
+  ],
+  "5": [
+    {
+      "id": "mod9",
+      "title": "Trajes de Gala",
+      "description": "Ocho atuendos formales nuevos para todos los personajes, con variantes de color.",
+      "size": "88 MB",
+      "tags": [
+        "Skins",
+        "Cosmético"
+      ],
+      "author": "vestuario_vein",
+      "version": "1.1",
+      "updated": "2026-06-25",
+      "image": "mods/mod9.jpg"
+    },
+    {
+      "id": "mod10",
+      "title": "Modo Desafío Extremo",
+      "description": "Enemigos más agresivos, menos curación y jefes con patrones nuevos para quienes ya terminaron el juego.",
+      "size": "4.5 MB",
+      "tags": [
+        "Dificultad",
+        "Jugabilidad"
+      ],
+      "author": "sangre_fria",
+      "version": "2.0",
+      "updated": "2026-11-12",
+      "image": "mods/mod10.jpg"
+    }
+  ],
+  "6": [
+    {
+      "id": "mod11",
+      "title": "Night City Lluviosa",
+      "description": "Clima lluvioso más frecuente con reflejos mejorados y neblina volumétrica de noche.",
+      "size": "120 MB",
+      "tags": [
+        "Gráficos",
+        "Clima"
+      ],
+      "author": "neon_porteno",
+      "version": "3.2",
+      "updated": "2026-10-05",
+      "image": "mods/mod11.jpg"
+    },
+    {
+      "id": "mod12",
+      "title": "Autos Clásicos Argentinos",
+      "description": "Agrega cinco autos inspirados en clásicos de la calle argentina, con sonido de motor propio.",
+      "size": "310 MB",
+      "tags": [
+        "Vehículos",
+        "Contenido nuevo"
+      ],
+      "author": "garage_rioplatense",
+      "version": "1.5",
+      "updated": "2026-09-18",
+      "image": "mods/mod12.jpg"
+    }
+  ],
+  "7": [
+    {
+      "id": "mod13",
+      "title": "Liga Profesional Argentina",
+      "description": "Equipos, planteles y escudos actualizados de la Liga Profesional para el modo carrera.",
+      "size": "650 MB",
+      "tags": [
+        "Equipos",
+        "Ligas"
+      ],
+      "author": "futbol_mod_ar",
+      "version": "2024.3",
+      "updated": "2026-02-10",
+      "image": "mods/mod13.jpg"
+    },
+    {
+      "id": "mod14",
+      "title": "Estadios del Ascenso",
+      "description": "Diez estadios del ascenso argentino recreados con tribunas, banderas y ambiente.",
+      "size": "1.2 GB",
+      "tags": [
+        "Estadios",
+        "Ambiente"
+      ],
+      "author": "tablon_digital",
+      "version": "1.3",
+      "updated": "2026-04-22",
+      "image": "mods/mod14.jpg"
+    }
+  ],
+  "8": [
+    {
+      "id": "mod15",
+      "title": "Camisetas Retro de la Selección",
+      "description": "Las camisetas históricas de la Selección, de 1978 a 2022, listas para usar en partidos amistosos.",
+      "size": "95 MB",
+      "tags": [
+        "Camisetas",
+        "Selección"
+      ],
+      "author": "albiceleste_kits",
+      "version": "1.6",
+      "updated": "2026-07-09",
+      "image": "mods/mod15.jpg"
+    },
+    {
+      "id": "mod16",
+      "title": "Relatos en Español Rioplatense",
+      "description": "Narración y comentarios de los partidos con voces y modismos rioplatenses.",
+      "size": "780 MB",
+      "tags": [
+        "Audio",
+        "Relatos"
+      ],
+      "author": "relator_virtual",
+      "version": "1.0",
+      "updated": "2026-10-30",
+      "image": "mods/mod16.jpg"
+    }
+  ],
+  "9": [
+    {
+      "id": "mod17",
+      "title": "Shaders Atardecer Pampeano",
+      "description": "Cielos anaranjados, sombras suaves y agua cristalina para atardeceres de postal.",
+      "size": "22 MB",
+      "tags": [
+        "Shaders",
+        "Gráficos"
+      ],
+      "author": "llanura_shaders",
+      "version": "5.2",
+      "updated": "2026-11-20",
+      "image": "mods/mod17.jpg"
+    },
+    {
+      "id": "mod18",
+      "title": "Más Biomas",
+      "description": "Doce biomas nuevos, entre ellos salinas, yungas y estepa patagónica.",
+      "size": "48 MB",
+      "tags": [
+        "Mundo",
+        "Exploración"
+      ],
+      "author": "bioma_sur",
+      "version": "2.8",
+      "updated": "2026-08-30",
+      "image": "mods/mod18.jpg"
+    }
+  ],
+  "10": [
+    {
+      "id": "mod19",
+      "title": "Mapa: Barrio de La Boca",
+      "description": "Un mapa inspirado en La Boca con conventillos de colores, puerto y Caminito.",
+      "size": "210 MB",
+      "tags": [
+        "Mapas"
+      ],
+      "author": "gmod_porteno",
+      "version": "1.2",
+      "updated": "2026-05-16",
+      "image": "mods/mod19.jpg"
+    },
+    {
+      "id": "mod20",
+      "title": "Herramientas de Física Avanzada",
+      "description": "Nuevas herramientas para construir mecanismos: poleas, resortes, motores y bisagras.",
+      "size": "5.9 MB",
+      "tags": [
+        "Herramientas",
+        "Física"
+      ],
+      "author": "ingeniero_gm",
+      "version": "3.4",
+      "updated": "2026-10-02",
+      "image": "mods/mod20.jpg"
+    }
+  ],
+  "11": [
+    {
+      "id": "mod21",
+      "title": "HUD Minimalista",
+      "description": "Interfaz limpia que muestra sólo lo esencial: munición, vida y minimapa.",
+      "size": "1.1 MB",
+      "tags": [
+        "Interfaz"
+      ],
+      "author": "limpio_hud",
+      "version": "1.8",
+      "updated": "2026-11-01",
+      "image": "mods/mod21.jpg"
+    },
+    {
+      "id": "mod22",
+      "title": "Zombis Clásico",
+      "description": "Vuelve el modo zombis por oleadas con mapas y armas del estilo clásico.",
+      "size": "430 MB",
+      "tags": [
+        "Modo de juego",
+        "Zombis"
+      ],
+      "author": "oleada_infinita",
+      "version": "2.2",
+      "updated": "2026-09-27",
+      "image": "mods/mod22.jpg"
+    }
+  ],
+  "12": [
+    {
+      "id": "mod23",
+      "title": "Inventario Ordenado",
+      "description": "Ordena el inventario por tipo y valor con un clic y muestra el precio estimado de cada objeto.",
+      "size": "3.3 MB",
+      "tags": [
+        "Interfaz",
+        "Calidad de vida"
+      ],
+      "author": "saqueador_prolijo",
+      "version": "1.9",
+      "updated": "2026-10-19",
+      "image": "mods/mod23.jpg"
+    },
+    {
+      "id": "mod24",
+      "title": "Iluminación Realista",
+      "description": "Noches más oscuras, linternas con alcance real y amaneceres con neblina.",
+      "size": "64 MB",
+      "tags": [
+        "Gráficos",
+        "Iluminación"
+      ],
+      "author": "luz_de_tarkov",
+      "version": "2.5",
+      "updated": "2026-08-07",
+      "image": "mods/mod24.jpg"
+    }
+  ],
+  "13": [
+    {
+      "id": "mod25",
+      "title": "Mapa: Estancia Abandonada",
+      "description": "Un mapa nuevo ambientado en una estancia de campo abandonada, con galpones y molinos.",
+      "size": "180 MB",
+      "tags": [
+        "Mapas",
+        "Terror"
+      ],
+      "author": "niebla_pampa",
+      "version": "1.0",
+      "updated": "2026-10-31",
+      "image": "mods/mod25.jpg"
+    },
+    {
+      "id": "mod26",
+      "title": "Sonidos de Terror Mejorados",
+      "description": "Ambientes, latidos y pasos remasterizados para que la tensión se sienta en serio.",
+      "size": "72 MB",
+      "tags": [
+        "Audio",
+        "Ambiente"
+      ],
+      "author": "eco_oscuro",
+      "version": "1.3",
+      "updated": "2026-09-09",
+      "image": "mods/mod26.jpg"
+    }
+  ],
+  "14": [
+    {
+      "id": "mod27",
+      "title": "Remaster de Texturas",
+      "description": "Texturas en alta resolución para personajes, armas y escenarios.",
+      "size": "2.1 GB",
+      "tags": [
+        "Gráficos",
+        "Texturas"
+      ],
+      "author": "yorha_hd",
+      "version": "2.0",
+      "updated": "2026-06-14",
+      "image": "mods/mod27.jpg"
+    },
+    {
+      "id": "mod28",
+      "title": "Modo Foto Avanzado",
+      "description": "Cámara libre, filtros y control de profundidad de campo para sacar capturas.",
+      "size": "9.4 MB",
+      "tags": [
+        "Herramientas",
+        "Fotografía"
+      ],
+      "author": "pod_fotografo",
+      "version": "1.6",
+      "updated": "2026-11-08",
+      "image": "mods/mod28.jpg"
+    }
+  ],
+  "15": [
+    {
+      "id": "mod29",
+      "title": "Rebalanceo de Jefes",
+      "description": "Jefes con más vida y ataques nuevos, para una segunda partida más desafiante.",
+      "size": "3.8 MB",
+      "tags": [
+        "Dificultad",
+        "Jefes"
+      ],
+      "author": "hoguera_eterna",
+      "version": "1.7",
+      "updated": "2026-07-30",
+      "image": "mods/mod29.jpg"
+    },
+    {
+      "id": "mod30",
+      "title": "Iluminación de Lothric",
+      "description": "Iluminación global mejorada y antorchas que proyectan sombras dinámicas.",
+      "size": "55 MB",
+      "tags": [
+        "Gráficos",
+        "Iluminación"
+      ],
+      "author": "brasas_de_lothric",
+      "version": "2.4",
+      "updated": "2026-10-11",
+      "image": "mods/mod30.jpg"
     }
   ]
 }
