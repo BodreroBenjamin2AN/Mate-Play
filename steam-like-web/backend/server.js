@@ -1,70 +1,65 @@
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import express from 'express';
-import helmet from 'helmet';
-import cors from 'cors';
-import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
-import authRoutes from './routes/auth.js';
+import { backendDir, loadConfig } from './config.js';
+import { SCHEMA_VERSION, createStore, openDatabase } from './db.js';
+import { applyPendingRestore, createBackupManager, startBackupScheduler } from './backup.js';
+import { createApp } from './app.js';
+import { ensureAdmin } from './seed.js';
+import { seedCatalog } from './catalog.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+dotenv.config({ path: path.join(backendDir, '.env') });
 
-dotenv.config({ path: path.resolve(__dirname, '.env') });
+let config;
+try {
+  config = loadConfig();
+} catch (error) {
+  console.error(`No se puede iniciar: ${error.message}`);
+  process.exit(1);
+}
 
-const app = express();
-const port = Number(process.env.PORT || 4000);
-const frontendOrigin = process.env.FRONTEND_URL || 'http://localhost:3000';
-const allowedOrigins = [
-  frontendOrigin,
-  'http://localhost:3000',
-  'http://127.0.0.1:3000',
-  'http://localhost:8000',
-  'http://127.0.0.1:8000'
-].filter(Boolean);
-
-app.set('trust proxy', 1);
-
-app.use(helmet({
-  contentSecurityPolicy: {
-    directives: {
-      defaultSrc: ["'self'"],
-      scriptSrc: ["'self'"],
-      styleSrc: ["'self'", "'unsafe-inline'"],
-      imgSrc: ["'self'", 'data:'],
-      connectSrc: ["'self'", frontendOrigin, 'http://localhost:4000', 'http://127.0.0.1:4000'],
-      fontSrc: ["'self'", 'https:'],
-      objectSrc: ["'none'"],
-      upgradeInsecureRequests: []
-    }
+const backupSettings = { dir: config.backup.dir, secret: config.auditSecret, schemaVersion: SCHEMA_VERSION };
+let restored = null;
+if (config.databaseFile !== ':memory:') {
+  try {
+    restored = applyPendingRestore({ databaseFile: config.databaseFile, ...backupSettings });
+  } catch (error) {
+    console.error(`No se pudo restaurar el backup: ${error.message}`);
+    process.exit(1);
   }
-}));
+}
 
-app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) {
-      callback(null, true);
-      return;
-    }
+const db = openDatabase(config.databaseFile);
+const store = createStore(db, { auditSecret: config.auditSecret });
+const backups = createBackupManager({ db, store, ...backupSettings, retention: config.backup.retention });
 
-    callback(new Error('Origin not allowed by CORS'));
-  },
-  credentials: true
-}));
-app.use(express.json({ limit: '10kb' }));
-app.use(cookieParser());
+if (restored) {
+  store.recordAudit({
+    actor: restored.solicitadoPor,
+    action: 'backup_restaurado',
+    target: { type: 'backup', id: restored.archivo },
+    details: { backupPrevio: restored.backupPrevio }
+  });
+  // La base volvió atrás: el ancla pasa a ser el final del registro restaurado.
+  backups.writeAnchor();
+  console.log(`Base restaurada desde ${restored.archivo}. Copia previa: ${restored.backupPrevio}`);
+}
 
-app.use('/api/auth', authRoutes);
+const seededGames = seedCatalog(store, config.frontendDir);
+if (seededGames > 0) {
+  console.log(`Catálogo inicial cargado: ${seededGames} juegos desde assets/games.json`);
+}
 
-app.use((req, res) => {
-  res.status(404).json({ error: 'Recurso no encontrado' });
+const seed = await ensureAdmin(store, config.admin);
+if (seed.created) {
+  console.log(`Administrador inicial creado: ${seed.email}`);
+} else if (seed.reason === 'sin-configuracion') {
+  console.warn('No hay ningún administrador. Define ADMIN_EMAIL, ADMIN_USERNAME y ADMIN_PASSWORD en backend/.env y reinicia.');
+}
+
+startBackupScheduler(backups, store, config.backup.intervalHours, (error) => {
+  console.error(`Falló el backup automático: ${error.message}`);
 });
 
-app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(500).json({ error: 'Error interno del servidor' });
-});
-
-app.listen(port, () => {
-  console.log(`Mate-Play auth backend escuchando en http://localhost:${port}`);
+createApp({ config, store, backups }).listen(config.port, () => {
+  console.log(`Mate-Play escuchando en http://localhost:${config.port}`);
 });

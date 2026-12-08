@@ -1,5 +1,7 @@
 // This file generates and displays purchase receipts to users after a successful transaction.
 
+import { escapeHtml } from './api.js';
+
 export function generateReceipt(purchaseDetails) {
     let receiptOverlay = document.getElementById('receipt-overlay');
     let receiptCard;
@@ -58,11 +60,11 @@ export function generateReceipt(purchaseDetails) {
     itemList.innerHTML = `
         <div class="receipt-item-row">
             <span>Juego</span>
-            <strong>${purchaseDetails.gameTitle}</strong>
+            <strong>${escapeHtml(purchaseDetails.gameTitle)}</strong>
         </div>
         <div class="receipt-item-row">
             <span>ID</span>
-            <strong>${purchaseDetails.gameId}</strong>
+            <strong>${escapeHtml(purchaseDetails.gameId)}</strong>
         </div>
         <div class="receipt-item-row">
             <span>Precio</span>
@@ -76,8 +78,8 @@ export function generateReceipt(purchaseDetails) {
     detailsBlock.innerHTML = `
         <div class="receipt-detail-row"><span>Fecha:</span><strong>${purchaseDetails.issueDate.toLocaleDateString('es-AR')}</strong></div>
         <div class="receipt-detail-row"><span>Hora:</span><strong>${purchaseDetails.issueDate.toLocaleTimeString('es-AR')}</strong></div>
-        <div class="receipt-detail-row"><span>Referencia:</span><strong>${purchaseDetails.referenceNumber}</strong></div>
-        <div class="receipt-detail-row"><span>ID comprobante:</span><strong>${purchaseDetails.receiptId}</strong></div>
+        <div class="receipt-detail-row"><span>Referencia:</span><strong>${escapeHtml(purchaseDetails.referenceNumber)}</strong></div>
+        <div class="receipt-detail-row"><span>ID comprobante:</span><strong>${escapeHtml(purchaseDetails.receiptId)}</strong></div>
     `;
     receiptCard.appendChild(detailsBlock);
 
